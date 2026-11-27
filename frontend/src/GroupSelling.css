@@ -1,0 +1,368 @@
+/* GroupSelling.css - Forest Green & Natural Agriculture Palette */
+
+.group-selling-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: #1c2826;
+}
+
+.group-selling-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e0ebd8;
+}
+
+.group-selling-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #1b4332;
+  margin: 0 0 6px 0;
+}
+
+.group-selling-title .title-icon {
+  color: #2d6a4f;
+}
+
+.group-selling-subtitle {
+  color: #52796f;
+  font-size: 14.5px;
+  margin: 0;
+  max-width: 750px;
+  line-height: 1.5;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.btn-back {
+  padding: 10px 18px;
+  background: #f0f7ed;
+  color: #1b4332;
+  border: 1px solid #cfe3c7;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-back:hover {
+  background: #e1f0db;
+}
+
+.btn-create-pool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #2d6a4f;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-create-pool:hover {
+  background: #1b4332;
+}
+
+/* Benefits Banner */
+.benefits-banner {
+  background: #f4faf1;
+  border: 1px solid #d5e8cb;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 28px;
+}
+
+.benefits-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1b4332;
+  margin-bottom: 12px;
+}
+
+.sparkle-icon {
+  color: #40916c;
+}
+
+.benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.benefit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #2d6a4f;
+  line-height: 1.45;
+}
+
+.check-icon {
+  color: #52b788;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Section Heading */
+.section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #1b4332;
+  margin-bottom: 18px;
+}
+
+/* Pools Grid */
+.pools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.pool-card {
+  background: #ffffff;
+  border: 1px solid #e1eadc;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(27, 67, 50, 0.05);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.pool-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(27, 67, 50, 0.1);
+  border-color: #b7d6ab;
+}
+
+.pool-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.pool-crop-tag {
+  display: inline-block;
+  padding: 3px 8px;
+  background: #eef8ec;
+  color: #2d6a4f;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 6px;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pool-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1b4332;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.pool-status {
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-open {
+  background: #e8f5e9;
+  color: #2d6a4f;
+}
+
+.status-completed {
+  background: #f0f0f0;
+  color: #6c757d;
+}
+
+/* Pool Metrics */
+.pool-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  background: #f8fbf6;
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+
+.metric-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-label {
+  font-size: 11px;
+  color: #60796b;
+  margin-bottom: 3px;
+}
+
+.metric-val {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1c2826;
+}
+
+.metric-val.price {
+  color: #1b4332;
+}
+
+.metric-val.pooled {
+  color: #2d6a4f;
+}
+
+/* Progress bar */
+.pool-progress-container {
+  margin-bottom: 16px;
+}
+
+.progress-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #52796f;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.progress-percent {
+  color: #2d6a4f;
+}
+
+.progress-track {
+  height: 8px;
+  background: #e9f0e6;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #52b788 0%, #2d6a4f 100%);
+  border-radius: 10px;
+  transition: width 0.3s ease;
+}
+
+.btn-join-pool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 16px;
+  background: #2d6a4f;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-join-pool:hover:not(:disabled) {
+  background: #1b4332;
+}
+
+.btn-join-pool:disabled {
+  background: #c2d6be;
+  cursor: not-allowed;
+}
+
+/* Empty State */
+.empty-pools-card {
+  text-align: center;
+  padding: 50px 24px;
+  background: #fbfdfa;
+  border: 1px dashed #cfe3c7;
+  border-radius: 14px;
+  color: #52796f;
+}
+
+.empty-icon {
+  color: #74a88f;
+  margin-bottom: 12px;
+}
+
+.empty-pools-card p {
+  font-size: 15px;
+  margin-bottom: 16px;
+}
+
+/* Modals */
+.modal-pool-summary {
+  background: #f0f7ed;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: #1b4332;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #245c35;
+  margin-bottom: 6px;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cfe3c7;
+  border-radius: 8px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.form-group input:focus {
+  border-color: #2d6a4f;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.12);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}

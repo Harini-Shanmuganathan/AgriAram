@@ -1,0 +1,129 @@
+
+.post-requirement-page {
+  min-height: 100vh;
+  background: #f3f8ef;
+  font-family: Arial, sans-serif;
+}
+
+.requirement-header {
+  background: #245c35;
+  color: white;
+  padding: 18px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.requirement-header h2 {
+  margin: 0;
+  font-size: 25px;
+}
+
+.requirement-header button {
+  background: white;
+  color: #245c35;
+  border: none;
+  padding: 11px 22px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.requirement-header button:hover {
+  background: #e5f1e3;
+}
+
+.requirement-main {
+  max-width: 750px;
+  margin: auto;
+  padding: 45px 20px;
+}
+
+.requirement-welcome {
+  background: white;
+  padding: 28px;
+  border-radius: 15px;
+  border-left: 6px solid #3b8b45;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+  margin-bottom: 28px;
+}
+
+.requirement-welcome h1 {
+  color: #245c35;
+  font-size: 28px;
+  margin: 0 0 10px;
+}
+
+.requirement-welcome p {
+  color: #666;
+  line-height: 1.6;
+  margin-bottom: 0;
+}
+
+.requirement-form {
+  background: white;
+  padding: 32px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.07);
+}
+
+.requirement-field {
+  margin-bottom: 22px;
+}
+
+.requirement-field label {
+  display: block;
+  color: #245c35;
+  font-size: 15px;
+  font-weight: bold;
+  margin-bottom: 9px;
+}
+
+.requirement-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid #d5e2d2;
+  border-radius: 9px;
+  outline: none;
+  font-size: 15px;
+  background: #fbfdf9;
+}
+
+.requirement-field input:focus {
+  border-color: #3b8b45;
+  box-shadow: 0 0 0 3px rgba(59, 139, 69, 0.12);
+}
+
+.requirement-submit {
+  width: 100%;
+  background: #245c35;
+  color: white;
+  border: none;
+  padding: 15px;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.2s;
+}
+
+.requirement-submit:hover {
+  background: #347b43;
+}
+
+@media (max-width: 600px) {
+  .requirement-main {
+    padding: 25px 14px;
+  }
+
+  .requirement-form {
+    padding: 22px;
+  }
+
+  .requirement-welcome h1 {
+    font-size: 23px;
+  }
+}

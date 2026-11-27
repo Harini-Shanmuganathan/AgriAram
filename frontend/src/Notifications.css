@@ -1,0 +1,145 @@
+
+.notifications-page {
+  min-height: 100vh;
+  background: #f3f8f1;
+  font-family: Arial, sans-serif;
+}
+
+.notifications-header {
+  background: #216b3b;
+  color: white;
+  padding: 18px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.notifications-header h2 {
+  margin: 0;
+}
+
+.notifications-header button {
+  background: white;
+  color: #216b3b;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.notifications-container {
+  max-width: 950px;
+  margin: 40px auto;
+  padding: 20px;
+}
+
+.notifications-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 30px;
+  color: #245c35;
+}
+
+.notifications-heading > span {
+  font-size: 42px;
+}
+
+.notifications-heading h1 {
+  margin: 0 0 8px;
+}
+
+.notifications-heading p {
+  margin: 0;
+  color: #66756a;
+}
+
+.notification-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.notification-card {
+  background: white;
+  padding: 22px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  border-left: 5px solid #4d9b5f;
+}
+
+.notification-icon {
+  min-width: 55px;
+  height: 55px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  background: #e9f5e9;
+}
+
+.notification-details {
+  flex: 1;
+}
+
+.notification-details h3 {
+  color: #245c35;
+  margin: 0 0 8px;
+}
+
+.notification-details p {
+  color: #56635a;
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+
+.notification-details span {
+  color: #89938b;
+  font-size: 13px;
+}
+
+.notification-new {
+  background: #e0f3e4;
+  color: #216b3b;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.notification-note {
+  text-align: center;
+  color: #78867a;
+  font-size: 13px;
+  margin-top: 28px;
+}
+
+@media (max-width: 600px) {
+  .notifications-container {
+    padding: 15px;
+    margin: 20px auto;
+  }
+
+  .notification-card {
+    padding: 15px;
+    gap: 12px;
+  }
+
+  .notification-icon {
+    min-width: 45px;
+    height: 45px;
+    font-size: 22px;
+  }
+
+  .notification-new {
+    display: none;
+  }
+
+  .notifications-heading h1 {
+    font-size: 23px;
+  }
+}

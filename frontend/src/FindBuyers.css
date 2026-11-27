@@ -1,0 +1,418 @@
+/* FindBuyers.css - AgriAram Forest Green Theme */
+
+.find-buyers-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: #1c2826;
+}
+
+.find-buyers-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e0ebd8;
+}
+
+.find-buyers-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #1b4332;
+  margin: 0 0 4px 0;
+}
+
+.find-buyers-title .title-icon {
+  color: #2d6a4f;
+}
+
+.find-buyers-subtitle {
+  color: #52796f;
+  font-size: 14px;
+  margin: 0;
+}
+
+.find-buyers-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #f0f7ed;
+  color: #1b4332;
+  border: 1px solid #cfe3c7;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.find-buyers-back-btn:hover {
+  background: #e1f0db;
+  color: #081c15;
+}
+
+/* Tabs */
+.find-buyers-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  border-bottom: 2px solid #e8ede5;
+  padding-bottom: 8px;
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -10px;
+  color: #556b62;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tab-btn:hover {
+  color: #1b4332;
+}
+
+.tab-btn.active {
+  color: #1b4332;
+  border-bottom-color: #2d6a4f;
+}
+
+/* AI Banner */
+.ai-recommendation-banner {
+  background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+  border: 1px solid #a5d6a7;
+  border-radius: 12px;
+  padding: 18px 22px;
+  margin-bottom: 24px;
+}
+
+.ai-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #1b4332;
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.ai-banner-desc {
+  color: #2d6a4f;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Filters */
+.search-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 24px;
+  background: #ffffff;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #e1eadc;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.search-input-wrapper {
+  flex: 1;
+  min-width: 240px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon-inside {
+  position: absolute;
+  left: 12px;
+  color: #748c7f;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 10px 14px 10px 38px;
+  border: 1px solid #cfe3c7;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #1c2826;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-input:focus {
+  border-color: #2d6a4f;
+  box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.15);
+}
+
+.district-filter-select {
+  padding: 10px 16px;
+  border: 1px solid #cfe3c7;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  color: #1c2826;
+  outline: none;
+  cursor: pointer;
+}
+
+.district-filter-select:focus {
+  border-color: #2d6a4f;
+}
+
+/* Cards Grid */
+.buyers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 20px;
+}
+
+.buyer-card {
+  background: #ffffff;
+  border: 1px solid #e2ebd9;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(27, 67, 50, 0.05);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.buyer-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(27, 67, 50, 0.1);
+  border-color: #b7d6ab;
+}
+
+.buyer-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.buyer-biz-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1b4332;
+  margin: 0 0 4px 0;
+}
+
+.buyer-type-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #eef8ec;
+  color: #2d6a4f;
+}
+
+.buyer-loc-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #52796f;
+}
+
+.crop-demand-highlight {
+  background: #f7fbf5;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-left: 4px solid #40916c;
+}
+
+.demand-crop-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #081c15;
+}
+
+.demand-qty-price {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #3e5c4e;
+  margin-top: 4px;
+}
+
+.demand-price {
+  font-weight: 700;
+  color: #1b4332;
+}
+
+/* AI Stats (Transport & Net Return) */
+.ai-financial-summary {
+  background: #edf7eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: #245c35;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ai-reasoning {
+  font-size: 12.5px;
+  color: #496357;
+  line-height: 1.45;
+  margin-bottom: 16px;
+  font-style: italic;
+  background: #fafcf9;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+/* Action button */
+.btn-send-offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 16px;
+  background: #2d6a4f;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-send-offer:hover {
+  background: #1b4332;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 25, 18, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 16px;
+}
+
+.modal-dialog {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25);
+  padding: 24px;
+}
+
+.modal-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e1eadc;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+}
+
+.modal-title-row h3 {
+  margin: 0;
+  color: #1b4332;
+  font-size: 19px;
+}
+
+.modal-close-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #6c757d;
+}
+
+.offer-form-group {
+  margin-bottom: 14px;
+}
+
+.offer-form-group label {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #245c35;
+  margin-bottom: 6px;
+}
+
+.offer-form-group input,
+.offer-form-group textarea,
+.offer-form-group select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cfe3c7;
+  border-radius: 8px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.offer-form-group input:focus,
+.offer-form-group textarea:focus {
+  border-color: #2d6a4f;
+  outline: none;
+}
+
+.modal-action-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.btn-secondary {
+  padding: 10px 18px;
+  background: #f0f4ee;
+  color: #43594e;
+  border: 1px solid #ccd8c7;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary {
+  padding: 10px 20px;
+  background: #2d6a4f;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.empty-state-card {
+  text-align: center;
+  padding: 48px 24px;
+  background: #f9fcf8;
+  border-radius: 12px;
+  border: 1px dashed #c0d8b8;
+  color: #52796f;
+}

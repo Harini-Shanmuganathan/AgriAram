@@ -1,0 +1,127 @@
+/* AgriAram Professional Vector Logo Styles */
+
+.agri-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  user-select: none;
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+
+.agri-logo:hover {
+  transform: translateY(-1px);
+}
+
+.agri-logo-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Sizing variations */
+.agri-logo-sm .agri-logo-svg {
+  width: 32px;
+  height: 32px;
+}
+.agri-logo-sm .logo-brand-main,
+.agri-logo-sm .logo-brand-accent {
+  font-size: 19px;
+}
+.agri-logo-sm .agri-logo-tamil {
+  font-size: 10px;
+}
+
+.agri-logo-md .agri-logo-svg {
+  width: 42px;
+  height: 42px;
+}
+.agri-logo-md .logo-brand-main,
+.agri-logo-md .logo-brand-accent {
+  font-size: 24px;
+}
+.agri-logo-md .agri-logo-tamil {
+  font-size: 11.5px;
+}
+
+.agri-logo-lg .agri-logo-svg {
+  width: 52px;
+  height: 52px;
+}
+.agri-logo-lg .logo-brand-main,
+.agri-logo-lg .logo-brand-accent {
+  font-size: 30px;
+}
+.agri-logo-lg .agri-logo-tamil {
+  font-size: 13.5px;
+}
+
+/* Base circle */
+.logo-circle-base {
+  fill: rgba(34, 197, 94, 0.12);
+  transition: fill 0.2s ease;
+}
+
+/* Typography styles */
+.agri-logo-typography {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.agri-logo-primary {
+  display: flex;
+  align-items: baseline;
+  letter-spacing: -0.3px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-weight: 800;
+}
+
+.logo-brand-main {
+  font-weight: 800;
+}
+
+.logo-brand-accent {
+  font-weight: 700;
+  color: #22c55e;
+}
+
+.agri-logo-tamil {
+  font-family: 'Mukta Malar', 'Noto Sans Tamil', -apple-system, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  margin-top: 1px;
+}
+
+/* Dark variant (for light backgrounds like #ffffff or #f5f9ed) */
+.agri-logo-dark .logo-brand-main {
+  color: #143d21;
+}
+.agri-logo-dark .logo-brand-accent {
+  color: #2e7d32;
+}
+.agri-logo-dark .agri-logo-tamil {
+  color: #3b7045;
+}
+.agri-logo-dark .logo-connection-arc {
+  color: #15803d;
+}
+
+/* Light variant (for dark backgrounds like #0e3d1a, #143d21, or hero overlays) */
+.agri-logo-light .logo-brand-main {
+  color: #ffffff;
+}
+.agri-logo-light .logo-brand-accent {
+  color: #d9f59c;
+}
+.agri-logo-light .agri-logo-tamil {
+  color: #e2ffcc;
+  opacity: 0.92;
+}
+.agri-logo-light .logo-circle-base {
+  fill: rgba(217, 245, 156, 0.18);
+}
+.agri-logo-light .logo-connection-arc {
+  color: #d9f59c;
+}

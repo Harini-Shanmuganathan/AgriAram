@@ -1,0 +1,191 @@
+
+.my-buyer-offers-page {
+  min-height: 100vh;
+  background: #f3f8ef;
+  font-family: Arial, sans-serif;
+}
+
+.my-buyer-offers-header {
+  background: #245c35;
+  color: white;
+  padding: 18px 6%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.my-buyer-offers-header h2 {
+  margin: 0;
+  font-size: 25px;
+}
+
+.my-buyer-offers-header button {
+  background: white;
+  color: #245c35;
+  border: none;
+  padding: 11px 22px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.my-buyer-offers-header button:hover {
+  background: #e5f1e3;
+}
+
+.my-buyer-offers-main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 45px 25px;
+}
+
+.my-buyer-offers-welcome {
+  background: white;
+  padding: 30px;
+  border-radius: 15px;
+  border-left: 6px solid #3b8b45;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+  margin-bottom: 35px;
+}
+
+.my-buyer-offers-welcome h1 {
+  color: #245c35;
+  font-size: 30px;
+  margin: 0 0 12px;
+}
+
+.my-buyer-offers-welcome p {
+  color: #555;
+  font-size: 16px;
+}
+
+.my-buyer-offers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+
+.my-buyer-offer-card {
+  background: white;
+  padding: 24px;
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.07);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.my-buyer-offer-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+.my-buyer-offer-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.my-buyer-offer-status {
+  background: #e4f3e5;
+  color: #28733a;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.my-buyer-offer-icon {
+  font-size: 28px;
+}
+
+.my-buyer-offer-card h2 {
+  color: #245c35;
+  font-size: 23px;
+  margin: 18px 0;
+}
+
+.my-buyer-offer-details {
+  display: grid;
+  gap: 12px;
+}
+
+.my-buyer-offer-details div {
+  background: #f3f8ef;
+  padding: 13px;
+  border-radius: 9px;
+}
+
+.my-buyer-offer-details span {
+  display: block;
+  color: #666;
+  font-size: 13px;
+  margin-bottom: 7px;
+}
+
+.my-buyer-offer-details strong {
+  color: #245c35;
+  font-size: 16px;
+}
+
+.my-buyer-offer-date {
+  color: #666;
+  font-size: 13px;
+  margin: 18px 0;
+}
+
+.my-buyer-offer-delete {
+  width: 100%;
+  background: #fff0ed;
+  color: #bd4336;
+  border: 1px solid #f2d0ca;
+  padding: 12px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.my-buyer-offer-delete:hover {
+  background: #fce1dc;
+}
+
+.my-buyer-offers-empty {
+  background: white;
+  padding: 55px 20px;
+  border-radius: 15px;
+  text-align: center;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+.my-buyer-offers-empty span {
+  font-size: 55px;
+}
+
+.my-buyer-offers-empty h3 {
+  color: #245c35;
+  margin-top: 18px;
+}
+
+.my-buyer-offers-empty p {
+  color: #666;
+  line-height: 1.6;
+}
+
+@media (max-width: 768px) {
+  .my-buyer-offers-main {
+    padding: 25px 15px;
+  }
+
+  .my-buyer-offers-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .my-buyer-offers-welcome h1 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .my-buyer-offers-grid {
+    grid-template-columns: 1fr;
+  }
+}

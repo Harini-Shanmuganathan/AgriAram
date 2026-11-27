@@ -1,0 +1,723 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  color: #183b24;
+}
+
+.app {
+  width: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+/* Navigation bar */
+
+.navbar {
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f5f9ed;
+  gap: 20px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #245b2b;
+}
+
+.logo span {
+  font-size: 36px;
+}
+
+.logo h2 {
+  font-size: 26px;
+}
+
+.navbar nav {
+  display: flex;
+  gap: 30px;
+}
+
+.navbar nav a {
+  text-decoration: none;
+  color: #31563a;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.navbar nav a:hover {
+  color: #75a843;
+}
+
+/* Language selection */
+
+.language-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.language-selector button {
+  padding: 9px 13px;
+  border: 1px solid #4d8539;
+  border-radius: 25px;
+  background: #ffffff;
+  color: #285b2e;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.language-selector button:hover {
+  background: #e7f1d9;
+}
+
+.language-selector button.active-language {
+  background: #287a3d;
+  color: white;
+}
+
+/* Hero Section with Cinematic Video Background & Birds Overlay */
+
+.hero {
+  width: 100%;
+  min-height: 680px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 80px 8%;
+  overflow: hidden;
+  background-color: #0b2f16;
+}
+
+.hero-video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Subtle Animated Birds Gliding Across Horizon */
+.hero-birds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 45%;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bird {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.65;
+  width: 22px;
+  height: 12px;
+  /* Cinematic silhouette of a flying bird */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14' fill='%23ffffff'%3E%3Cpath d='M0 6 C4 2, 8 2, 12 7 C16 2, 20 2, 24 6 C20 8, 16 7, 12 11 C8 7, 4 8, 0 6 Z'/%3E%3C/svg%3E");
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.bird-1 {
+  top: 25%;
+  left: -40px;
+  animation: birdFly1 28s infinite linear 2s, birdWingFlap 0.8s infinite ease-in-out;
+}
+
+.bird-2 {
+  top: 38%;
+  left: -40px;
+  width: 17px;
+  height: 9px;
+  opacity: 0.45;
+  animation: birdFly2 36s infinite linear 12s, birdWingFlap 0.9s infinite ease-in-out;
+}
+
+.bird-3 {
+  top: 18%;
+  left: -40px;
+  width: 14px;
+  height: 8px;
+  opacity: 0.35;
+  animation: birdFly3 42s infinite linear 20s, birdWingFlap 0.75s infinite ease-in-out;
+}
+
+@keyframes birdFly1 {
+  0% { transform: translate(-30px, 0); }
+  50% { transform: translate(50vw, -25px); }
+  100% { transform: translate(110vw, -50px); }
+}
+
+@keyframes birdFly2 {
+  0% { transform: translate(-30px, 10px); }
+  50% { transform: translate(55vw, -10px); }
+  100% { transform: translate(110vw, -30px); }
+}
+
+@keyframes birdFly3 {
+  0% { transform: translate(-30px, -5px); }
+  50% { transform: translate(48vw, 15px); }
+  100% { transform: translate(110vw, 5px); }
+}
+
+@keyframes birdWingFlap {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.45); }
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(8, 38, 17, 0.92) 0%,
+    rgba(12, 54, 23, 0.80) 50%,
+    rgba(14, 60, 26, 0.35) 100%
+  );
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 760px;
+  color: white;
+}
+
+.welcome-tag {
+  display: inline-block;
+  padding: 8px 18px;
+  margin-bottom: 22px;
+  border-radius: 30px;
+  background: rgba(226, 255, 204, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: #e2ffcc;
+  backdrop-filter: blur(4px);
+}
+
+.hero-content h1 {
+  font-size: 46px;
+  line-height: 1.35;
+  margin-bottom: 15px;
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.hero-content h1 span {
+  color: #d9f59c;
+}
+
+.hero-content h2 {
+  font-size: 24px;
+  margin-bottom: 16px;
+  color: #f0ffd9;
+  font-weight: 600;
+}
+
+.hero-content p {
+  font-size: 18px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Professional Farmer and Buyer Selection Cards */
+.hero-role-selection {
+  display: flex;
+  gap: 18px;
+  margin-top: 34px;
+  flex-wrap: wrap;
+}
+
+.role-hero-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 260px;
+  padding: 15px 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.role-hero-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.32);
+}
+
+.farmer-role-card {
+  background: #d8f0a8;
+  color: #174520;
+}
+.farmer-role-card:hover {
+  background: #e4f7be;
+}
+
+.buyer-role-card {
+  background: #fde8b3;
+  color: #3b2806;
+}
+.buyer-role-card:hover {
+  background: #fff0c7;
+}
+
+.role-card-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.farmer-role-card .role-card-icon-box {
+  color: #1b5e20;
+}
+
+.buyer-role-card .role-card-icon-box {
+  color: #b45309;
+}
+
+.role-card-svg {
+  width: 24px;
+  height: 24px;
+}
+
+.role-card-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.role-card-primary {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.role-card-sub {
+  font-size: 13px;
+  opacity: 0.85;
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.role-card-arrow {
+  font-size: 20px;
+  font-weight: bold;
+  opacity: 0.7;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.role-hero-card:hover .role-card-arrow {
+  transform: translateX(4px);
+  opacity: 1;
+}
+
+.hero-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  margin-top: 32px;
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.hero-note span {
+  color: #d9f59c;
+  font-weight: bold;
+}
+
+/* Redesigned How AgriAram Works Section */
+
+.how-section {
+  width: 100%;
+  padding: 85px 7%;
+  background: linear-gradient(135deg, #f4faed 0%, #e7f3dc 100%);
+  text-align: center;
+}
+
+.section-heading p {
+  color: #2e7d32;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.section-heading h2 {
+  font-size: 34px;
+  color: #174520;
+  margin-bottom: 10px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.section-heading span {
+  color: #4b6b50;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.steps-container {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-top: 48px;
+}
+
+.step-card {
+  position: relative;
+  padding: 34px 22px 28px;
+  background: #ffffff;
+  border: 1px solid #d4e7c7;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(35, 83, 35, 0.07);
+  transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.step-card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 16px 36px rgba(35, 83, 35, 0.14);
+  border-color: #81c784;
+}
+
+.step-badge-number {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #2e7d32;
+  background: #eef7e9;
+  border: 1px solid #c8e6c9;
+  padding: 3px 9px;
+  border-radius: 12px;
+  letter-spacing: 0.5px;
+}
+
+.step-icon-wrap {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #e8f5e9, #d1ecd2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  color: #1b5e20;
+  transition: transform 0.3s ease, background 0.3s ease;
+}
+
+.step-icon-wrap svg {
+  width: 28px;
+  height: 28px;
+}
+
+.step-card:hover .step-icon-wrap {
+  transform: scale(1.08);
+  background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+  color: #15803d;
+}
+
+.step-card h3 {
+  color: #1b5e20;
+  font-size: 19px;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.step-card p {
+  color: #556b57;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+/* Empowering Farmers Through Smart Agriculture Section */
+
+.empower-section {
+  width: 100%;
+  padding: 85px 8%;
+  background: linear-gradient(145deg, #0e3d1a 0%, #175426 60%, #1f6b33 100%);
+  color: white;
+}
+
+.empower-container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.empower-header {
+  text-align: center;
+  max-width: 780px;
+  margin: 0 auto 52px;
+}
+
+.empower-badge {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: rgba(217, 245, 156, 0.18);
+  border: 1px solid rgba(217, 245, 156, 0.35);
+  color: #d9f59c;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-bottom: 16px;
+}
+
+.empower-header h2 {
+  font-size: 34px;
+  color: #ffffff;
+  margin-bottom: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.empower-desc {
+  font-size: 17px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.empower-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+
+.empower-card {
+  padding: 32px 26px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  backdrop-filter: blur(8px);
+  transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+.empower-card:hover {
+  transform: translateY(-6px);
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(217, 245, 156, 0.4);
+}
+
+.empower-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(217, 245, 156, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d9f59c;
+  margin-bottom: 20px;
+}
+
+.empower-icon-wrap svg {
+  width: 26px;
+  height: 26px;
+}
+
+.empower-card h3 {
+  font-size: 20px;
+  color: #f0ffd9;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+
+.empower-card p {
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+/* Footer */
+
+footer {
+  width: 100%;
+  padding: 48px 24px;
+  text-align: center;
+  background: #0d2c16;
+  color: white;
+}
+
+.footer-brand-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.footer-tagline {
+  margin: 6px 0;
+  font-size: 15px;
+  color: #d0e8cb;
+  font-weight: 500;
+}
+
+.footer-slogan {
+  margin: 6px 0;
+  font-size: 14px;
+  color: #a4ce9d;
+}
+
+footer .copyright {
+  margin-top: 22px;
+  font-size: 13px;
+  color: #7da575;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 18px;
+}
+
+/* Tablet */
+
+@media (max-width: 900px) {
+  .navbar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .navbar nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  .steps-container {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .empower-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+  .navbar {
+    padding: 15px;
+    justify-content: space-between;
+  }
+
+  .language-selector button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .navbar nav {
+    gap: 12px;
+  }
+
+  .navbar nav a {
+    font-size: 13px;
+  }
+
+  .hero {
+    min-height: 600px;
+    padding: 50px 20px;
+  }
+
+  .hero-content h1 {
+    font-size: 30px;
+    line-height: 1.3;
+  }
+
+  .hero-content h2 {
+    font-size: 20px;
+  }
+
+  .hero-content p {
+    font-size: 15.5px;
+  }
+
+  .hero-role-selection {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .role-hero-card {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hero-note {
+    font-size: 12px;
+    gap: 10px;
+  }
+
+  .how-section {
+    padding: 55px 18px;
+  }
+
+  .section-heading h2 {
+    font-size: 26px;
+  }
+
+  .steps-container {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .empower-section {
+    padding: 55px 18px;
+  }
+
+  .empower-header h2 {
+    font-size: 26px;
+  }
+
+  .empower-desc {
+    font-size: 15px;
+  }
+}

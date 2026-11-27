@@ -1,0 +1,262 @@
+/* InteractiveAddressMap.css - Modern GPS & Map Address Picker */
+
+.address-picker-card {
+  background: #f9fbf8;
+  border: 1px solid #d8e5d0;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 18px 0;
+  box-shadow: 0 4px 16px rgba(36, 92, 53, 0.06);
+}
+
+.address-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.address-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.address-header-icon {
+  font-size: 26px;
+}
+
+.address-header-title h4 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e4d2d;
+}
+
+.address-header-sub {
+  font-size: 12px;
+  color: #4b6b55;
+  display: block;
+}
+
+.address-gps-btn {
+  background: linear-gradient(135deg, #245c35, #2e7d32);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 3px 10px rgba(36, 92, 53, 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.address-gps-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #1e4d2d, #256628);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(36, 92, 53, 0.35);
+}
+
+.address-gps-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.address-search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.address-search-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid #c2d6be;
+  border-radius: 8px;
+  font-size: 13px;
+  background: white;
+  transition: border-color 0.2s ease;
+}
+
+.address-search-input:focus {
+  outline: none;
+  border-color: #245c35;
+  box-shadow: 0 0 0 3px rgba(36, 92, 53, 0.12);
+}
+
+.address-search-btn {
+  background: #3b7e4f;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.address-search-btn:hover {
+  background: #2b613c;
+}
+
+.address-map-wrapper {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #b8ceb4;
+  margin-bottom: 14px;
+}
+
+.address-leaflet-map {
+  width: 100%;
+  height: 240px;
+  background: #e5e3df;
+  z-index: 1;
+}
+
+.address-map-tip {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(4px);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #2d4c35;
+  font-weight: 500;
+  z-index: 400;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  text-align: center;
+}
+
+.address-geocoding-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: #245c35;
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  z-index: 400;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  animation: pulse-geocoding 1.5s infinite;
+}
+
+@keyframes pulse-geocoding {
+  0% { opacity: 0.8; }
+  50% { opacity: 1; }
+  100% { opacity: 0.8; }
+}
+
+.address-privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #eef6eb;
+  border-left: 4px solid #2e7d32;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #2b5536;
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+
+.privacy-lock-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.structured-address-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.address-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.address-field-group label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #2a5538;
+}
+
+.address-field-group label .req {
+  color: #d32f2f;
+}
+
+.address-field-group input,
+.address-field-group select {
+  padding: 9px 12px;
+  border: 1px solid #c2d6be;
+  border-radius: 8px;
+  font-size: 13px;
+  background: white;
+  transition: all 0.2s ease;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.address-field-group input:focus,
+.address-field-group select:focus {
+  outline: none;
+  border-color: #245c35;
+  box-shadow: 0 0 0 3px rgba(36, 92, 53, 0.12);
+}
+
+.address-confirm-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.address-confirm-btn {
+  background: #245c35;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: 100%;
+  max-width: 320px;
+  box-shadow: 0 4px 12px rgba(36, 92, 53, 0.2);
+}
+
+.address-confirm-btn:hover {
+  background: #1c4729;
+  transform: translateY(-2px);
+}
+
+.address-confirm-btn.confirmed {
+  background: #15803d;
+}
+
+.address-confirmed-preview {
+  font-size: 12px;
+  color: #1e5229;
+  font-weight: 600;
+  margin: 0;
+  text-align: center;
+}

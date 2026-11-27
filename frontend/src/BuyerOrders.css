@@ -1,0 +1,160 @@
+
+.buyer-orders-page {
+  min-height: 100vh;
+  padding: 35px 7%;
+  background: #f3f8ef;
+  font-family: Arial, sans-serif;
+}
+
+.buyer-orders-header {
+  background: #245c35;
+  color: white;
+  padding: 25px 30px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+.buyer-orders-header h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+.buyer-orders-header p {
+  margin: 0;
+  color: #e1f0df;
+}
+
+.buyer-orders-back {
+  background: white;
+  color: #245c35;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 9px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.buyer-orders-back:hover {
+  background: #e6f3e4;
+}
+
+.buyer-orders-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.buyer-order-card {
+  background: white;
+  border-radius: 15px;
+  padding: 23px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+  border-left: 5px solid #3b8b45;
+}
+
+.buyer-order-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.buyer-order-top h3 {
+  color: #245c35;
+  margin: 0;
+  font-size: 21px;
+}
+
+.buyer-order-status {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.buyer-order-status.accepted {
+  background: #e4f1ff;
+  color: #1764a0;
+}
+
+.buyer-order-status.processing {
+  background: #fff2d6;
+  color: #986500;
+}
+
+.buyer-order-status.delivered {
+  background: #e1f5e5;
+  color: #23763a;
+}
+
+.buyer-order-id {
+  color: #777;
+  font-size: 13px;
+  margin: 12px 0 18px;
+}
+
+.buyer-order-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.buyer-order-details p {
+  margin: 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.buyer-order-details strong {
+  color: #333;
+}
+
+.buyer-order-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid #e8eee6;
+  margin-top: 20px;
+  padding-top: 16px;
+  color: #444;
+}
+
+.buyer-order-total strong {
+  color: #26733a;
+  font-size: 21px;
+}
+
+.buyer-orders-empty {
+  background: white;
+  padding: 50px;
+  text-align: center;
+  border-radius: 15px;
+  color: #777;
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 750px) {
+  .buyer-orders-page {
+    padding: 20px 5%;
+  }
+
+  .buyer-orders-list {
+    grid-template-columns: 1fr;
+  }
+
+  .buyer-orders-header h1 {
+    font-size: 23px;
+  }
+}
+
+@media (max-width: 450px) {
+  .buyer-order-details {
+    grid-template-columns: 1fr;
+  }
+}

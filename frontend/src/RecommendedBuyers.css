@@ -1,0 +1,157 @@
+
+.recommended-buyers-page {
+  min-height: 100vh;
+  padding: 35px 20px;
+  background: linear-gradient(135deg, #edf7e9, #f8fff5);
+}
+
+.recommended-buyers-container {
+  max-width: 1150px;
+  margin: auto;
+}
+
+.recommended-back-button {
+  padding: 12px 22px;
+  border: none;
+  border-radius: 10px;
+  background: #e0efdc;
+  color: #245b2b;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 25px;
+}
+
+.recommended-back-button:hover {
+  background: #cce4c5;
+}
+
+.recommended-buyers-container > h1 {
+  color: #245b2b;
+  font-size: 30px;
+  margin-bottom: 10px;
+}
+
+.recommended-subtitle {
+  color: #607260;
+  font-size: 16px;
+  margin-bottom: 22px;
+}
+
+.recommendation-note {
+  padding: 15px;
+  background: #fff8df;
+  border-left: 5px solid #e5b83e;
+  border-radius: 8px;
+  color: #705b20;
+  margin-bottom: 25px;
+  font-size: 14px;
+}
+
+.recommended-buyers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 22px;
+}
+
+.recommended-buyer-card {
+  background: white;
+  border-radius: 16px;
+  padding: 23px;
+  box-shadow: 0 5px 18px rgba(40, 80, 40, 0.09);
+  border: 1px solid #e5eee1;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.recommended-buyer-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 9px 24px rgba(40, 80, 40, 0.14);
+}
+
+.recommended-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.recommended-card-header h2 {
+  color: #285c30;
+  font-size: 21px;
+  margin: 0;
+}
+
+.best-match-label {
+  background: #e1f4df;
+  color: #247332;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.buyer-location {
+  color: #718071;
+  margin: 13px 0 20px;
+  font-size: 14px;
+}
+
+.recommended-buyer-details {
+  border-top: 1px solid #edf1eb;
+  padding-top: 12px;
+}
+
+.recommended-buyer-details p {
+  color: #465346;
+  margin: 12px 0;
+  font-size: 14px;
+}
+
+.recommended-return {
+  background: #edf8e9;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 18px;
+}
+
+.recommended-return span {
+  display: block;
+  color: #4c704c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.recommended-return h3 {
+  color: #237333;
+  font-size: 25px;
+  margin: 8px 0 0;
+}
+
+.recommendation-reason {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #edf1eb;
+  color: #455645;
+  font-size: 14px;
+}
+
+.recommendation-reason p {
+  color: #647264;
+  margin-bottom: 0;
+  line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+  .recommended-buyers-page {
+    padding: 22px 14px;
+  }
+
+  .recommended-buyers-container > h1 {
+    font-size: 24px;
+  }
+
+  .recommended-buyer-card {
+    padding: 18px;
+  }
+}

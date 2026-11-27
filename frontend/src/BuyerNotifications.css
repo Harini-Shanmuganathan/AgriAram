@@ -1,0 +1,122 @@
+
+.buyer-notifications-page {
+  min-height: 100vh;
+  padding: 35px 7%;
+  background: #f3f8ef;
+  font-family: Arial, sans-serif;
+}
+
+.buyer-notifications-header {
+  background: #245c35;
+  color: white;
+  padding: 25px 30px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+.buyer-notifications-header h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+}
+
+.buyer-notifications-header p {
+  margin: 0;
+  color: #e1f0df;
+}
+
+.buyer-notifications-back {
+  background: white;
+  color: #245c35;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 9px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.buyer-notifications-back:hover {
+  background: #e6f3e4;
+}
+
+.buyer-notifications-list {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.buyer-notification-card {
+  background: white;
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  border-left: 5px solid #3b8b45;
+}
+
+.buyer-notification-card.info {
+  border-left-color: #3185c5;
+}
+
+.buyer-notification-card.crop {
+  border-left-color: #d59a2a;
+}
+
+.buyer-notification-icon {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #edf6e9;
+  border-radius: 50%;
+  font-size: 23px;
+}
+
+.buyer-notification-content h3 {
+  margin: 0 0 8px;
+  color: #245c35;
+  font-size: 18px;
+}
+
+.buyer-notification-content p {
+  margin: 0 0 10px;
+  color: #555;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
+.buyer-notification-content span {
+  color: #888;
+  font-size: 12px;
+}
+
+.buyer-notifications-empty {
+  background: white;
+  padding: 50px;
+  text-align: center;
+  border-radius: 15px;
+  color: #777;
+}
+
+@media (max-width: 600px) {
+  .buyer-notifications-page {
+    padding: 20px 5%;
+  }
+
+  .buyer-notifications-header h1 {
+    font-size: 23px;
+  }
+
+  .buyer-notification-card {
+    padding: 17px;
+    gap: 12px;
+  }
+}
