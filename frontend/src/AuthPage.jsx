@@ -41,6 +41,7 @@ const INDIAN_STATES = [
 function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
   const [mode, setMode] = useState('login') // 'login', 'register', 'forgot'
   const [showPassword, setShowPassword] = useState(false)
+  const [showOptionalFarmDetails, setShowOptionalFarmDetails] = useState(false)
   const [loading, setLoading] = useState(false)
 
   // OTP state
@@ -373,24 +374,15 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
           throw new Error(language === 'ta' ? 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும் அல்லது காலியாக விடவும்.' : 'Please enter a valid email address or leave it blank.')
         }
 
-        // Common Address Validation
+        // Common Location Validation
         const effectiveVillage = (form.area_village || form.village || '').trim()
 
-        if (!form.door_no || !form.door_no.trim()) {
-          throw new Error(language === 'ta' ? 'கதவு / வீடு எண்ணை உள்ளிடவும்.' : 'Please enter Door / House Number.')
-        }
-        if (!form.street || !form.street.trim()) {
-          throw new Error(language === 'ta' ? 'தெரு பெயரை உள்ளிடவும்.' : 'Please enter Street Name.')
-        }
         if (!effectiveVillage) {
           throw new Error(language === 'ta' ? 'கிராமம் அல்லது பகுதியை உள்ளிடவும்.' : 'Please enter Village / Area.')
         }
         const cleanPincode = (form.pincode || '').trim()
         if (!cleanPincode || !/^\d{6}$/.test(cleanPincode)) {
           throw new Error(language === 'ta' ? 'சரியான 6 இலக்க இந்திய அஞ்சல் குறியீட்டை உள்ளிடவும்.' : 'Please enter a valid 6-digit Indian Pincode.')
-        }
-        if (!form.taluk || !form.taluk.trim()) {
-          throw new Error(language === 'ta' ? 'தாலுகா பெயரை உள்ளிடவும்.' : 'Please enter Taluk.')
         }
         if (!form.district || !form.district.trim()) {
           throw new Error(language === 'ta' ? 'மாவட்டத்தைத் தேர்ந்தெடுக்கவும்.' : 'Please select District.')
@@ -399,17 +391,30 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
           throw new Error(language === 'ta' ? 'மாநிலத்தைத் தேர்ந்தெடுக்கவும்.' : 'Please select State.')
         }
 
+        // Buyer delivery address stays strictly complete; Farmer detailed pickup fields are optional
+        if (!isFarmer) {
+          if (!form.door_no || !form.door_no.trim()) {
+            throw new Error(language === 'ta' ? 'கதவு / வீடு எண்ணை உள்ளிடவும்.' : 'Please enter Door / House Number.')
+          }
+          if (!form.street || !form.street.trim()) {
+            throw new Error(language === 'ta' ? 'தெரு பெயரை உள்ளிடவும்.' : 'Please enter Street Name.')
+          }
+          if (!form.taluk || !form.taluk.trim()) {
+            throw new Error(language === 'ta' ? 'தாலுகா பெயரை உள்ளிடவும்.' : 'Please enter Taluk.')
+          }
+        }
+
         const commonData = {
           full_name: form.full_name.trim(),
           email: cleanEmail,
           phone: cleanedPhone,
           password: form.password,
-          door_no: form.door_no.trim(),
+          door_no: form.door_no ? form.door_no.trim() : null,
           building_name: form.building_name ? form.building_name.trim() : null,
-          street: form.street.trim(),
+          street: form.street ? form.street.trim() : null,
           area_village: effectiveVillage,
           landmark: form.landmark ? form.landmark.trim() : null,
-          taluk: form.taluk.trim(),
+          taluk: form.taluk ? form.taluk.trim() : null,
           district: form.district.trim(),
           state: form.state ? form.state.trim() : 'Tamil Nadu',
           pincode: cleanPincode,
@@ -417,17 +422,17 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
         }
 
         if (isFarmer) {
-          if (!form.farm_name || !form.farm_name.trim()) {
-            throw new Error(language === 'ta' ? 'பண்ணை பெயரை உள்ளிடவும்.' : 'Please enter Farm Name.')
-          }
-          const landNum = Number(form.land_area)
-          if (!form.land_area || isNaN(landNum) || landNum <= 0) {
-            throw new Error(language === 'ta' ? 'ஏக்கரில் சரியான நேர்மறை பண்ணை பரப்பளவை உள்ளிடவும்.' : 'Please enter a valid positive farm area in acres.')
+          let landNum = null
+          if (form.land_area !== '' && form.land_area !== null && form.land_area !== undefined) {
+            landNum = Number(form.land_area)
+            if (isNaN(landNum) || landNum <= 0) {
+              throw new Error(language === 'ta' ? 'பண்ணை பரப்பளவு சரியான நேர்மறை எண்ணாக இருக்க வேண்டும்.' : 'Farm area must be a valid positive number.')
+            }
           }
 
           await registerFarmer({
             ...commonData,
-            farm_name: form.farm_name.trim(),
+            farm_name: form.farm_name ? form.farm_name.trim() : null,
             village: effectiveVillage,
             land_area: landNum,
             land_unit: form.land_unit || 'acres',
@@ -800,105 +805,38 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
                   {/* Registration Fields for Farmer */}
                   {isRegister && isFarmer && (
                     <>
-                      <label>{t.farm} <span className="req">*</span></label>
-                      <input
-                        name="farm_name"
-                        type="text"
-                        placeholder={language === 'ta' ? 'எ.கா: பசுமை இயற்கை பண்ணை' : 'e.g. Green Valley Farm'}
-                        value={form.farm_name}
-                        onChange={updateField}
-                        required
-                      />
-
-                      <div className="auth-inline-row">
-                        <div className="auth-inline-col" style={{ flex: 2 }}>
-                          <label>{t.farmAreaAcres} <span className="req">*</span></label>
-                          <input
-                            name="land_area"
-                            type="number"
-                            step="0.1"
-                            min="0.1"
-                            placeholder="e.g. 5"
-                            value={form.land_area}
-                            onChange={updateField}
-                            required
-                          />
-                        </div>
-                        <div className="auth-inline-col" style={{ flex: 1 }}>
-                          <label>Unit</label>
-                          <select name="land_unit" value={form.land_unit} onChange={updateField}>
-                            <option value="acres">{language === 'ta' ? 'ஏக்கர்' : 'Acres'}</option>
-                            <option value="hectares">{language === 'ta' ? 'ஹெக்டேர்' : 'Hectares'}</option>
-                            <option value="cents">{language === 'ta' ? 'சென்ட்' : 'Cents'}</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Section: Farm Location – Where Your Crops Are Available */}
+                      {/* Essential Location for Discovery */}
                       <div className="auth-address-box">
                         <div className="auth-address-box-header">
-                          <span className="auth-address-box-icon">🌾</span>
                           <div>
-                            <h3 className="auth-address-box-title">{t.farmLocationHeader}</h3>
-                            <p className="auth-address-box-subtitle">{t.farmLocationSub}</p>
+                            <h3 className="auth-address-box-title">
+                              {language === 'ta' ? 'பண்ணை பகுதி விவரம்' : 'Farm Area & Location'}
+                            </h3>
+                            <p className="auth-address-box-subtitle">
+                              {language === 'ta'
+                                ? 'கிராமம் மற்றும் மாவட்டம் மட்டுமே வாங்குபவர் தேடலில் காண்பிக்கப்படும். முழு முகவரி பாதுகாப்பாக இருக்கும்.'
+                                : 'Only your village and district are used for buyer discovery. Exact pickup details stay private until needed.'}
+                            </p>
                           </div>
                         </div>
 
                         <div className="auth-address-grid">
                           <div className="auth-field-half">
-                            <label>{t.doorNo} <span className="req">*</span></label>
-                            <input
-                              name="door_no"
-                              type="text"
-                              placeholder={language === 'ta' ? 'எ.கா: 12/4B அல்லது சர்வே எண் 45' : 'e.g. 12/4B or Survey No 45'}
-                              value={form.door_no}
-                              onChange={updateField}
-                              required
-                            />
-                          </div>
-                          <div className="auth-field-half">
-                            <label>{t.buildingNameFarmer}</label>
-                            <input
-                              name="building_name"
-                              type="text"
-                              placeholder={language === 'ta' ? 'எ.கா: கிருஷ்ணா பண்ணை இல்லம்' : 'e.g. Krishna Farm House'}
-                              value={form.building_name}
-                              onChange={updateField}
-                            />
-                          </div>
-
-                          <div className="auth-field-full">
-                            <label>{t.streetName} <span className="req">*</span></label>
-                            <input
-                              name="street"
-                              type="text"
-                              placeholder={language === 'ta' ? 'எ.கா: மேலூர் மெயின் ரோடு' : 'e.g. Melur Main Road, Near Canal'}
-                              value={form.street}
-                              onChange={updateField}
-                              required
-                            />
-                          </div>
-
-                          <div className="auth-field-half">
                             <label>{t.areaVillage} <span className="req">*</span></label>
                             <input
                               name="area_village"
                               type="text"
+                              list="farmer-village-suggestions"
                               placeholder={language === 'ta' ? 'எ.கா: காட்பாடி, அகரம்' : 'e.g. Katpadi, Agaram'}
                               value={form.area_village}
                               onChange={updateField}
                               required
                             />
-                          </div>
-                          <div className="auth-field-half">
-                            <label>{t.landmark}</label>
-                            <input
-                              name="landmark"
-                              type="text"
-                              placeholder={language === 'ta' ? 'எ.கா: பிள்ளையார் கோவில் அருகில்' : 'e.g. Near Pillayar Kovil'}
-                              value={form.landmark}
-                              onChange={updateField}
-                            />
+                            {villageSuggestions.length > 0 && (
+                              <datalist id="farmer-village-suggestions">
+                                {villageSuggestions.map(v => <option key={v} value={v} />)}
+                              </datalist>
+                            )}
                           </div>
 
                           <div className="auth-field-half">
@@ -913,17 +851,6 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
                               required
                             />
                           </div>
-                          <div className="auth-field-half">
-                            <label>{t.taluk} <span className="req">*</span></label>
-                            <input
-                              name="taluk"
-                              type="text"
-                              placeholder={language === 'ta' ? 'எ.கா: காட்பாடி தாலுகா' : 'e.g. Katpadi Taluk'}
-                              value={form.taluk}
-                              onChange={updateField}
-                              required
-                            />
-                          </div>
 
                           <div className="auth-field-half">
                             <label>{t.district} <span className="req">*</span></label>
@@ -933,6 +860,7 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
                               ))}
                             </select>
                           </div>
+
                           <div className="auth-field-half">
                             <label>{t.state} <span className="req">*</span></label>
                             <select name="state" value={form.state} onChange={updateField} required>
@@ -941,19 +869,143 @@ function AuthPage({ role, language, onLanguageChange, onBack, onLogin }) {
                               ))}
                             </select>
                           </div>
-
-                          <div className="auth-field-full">
-                            <label>{t.farmInstructions}</label>
-                            <textarea
-                              name="location_instructions"
-                              rows="2"
-                              placeholder={language === 'ta' ? 'வாங்குபவர் மற்றும் லாரி ஓட்டுநர்களுக்கான பண்ணை வழித்தட வழிகாட்டல்...' : 'Pickup directions, approach road condition for trucks/vans...'}
-                              value={form.location_instructions}
-                              onChange={updateField}
-                            />
-                          </div>
                         </div>
                       </div>
+
+                      {/* Optional Farm Details Toggle */}
+                      <div style={{ margin: '12px 0' }}>
+                        <button
+                          type="button"
+                          onClick={() => setShowOptionalFarmDetails(!showOptionalFarmDetails)}
+                          style={{
+                            width: '100%',
+                            padding: '10px 14px',
+                            borderRadius: '8px',
+                            border: '1px dashed #4d8539',
+                            background: '#f5f9ed',
+                            color: '#17431F',
+                            fontWeight: '600',
+                            fontSize: '13.5px',
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center'
+                          }}
+                        >
+                          <span>
+                            {language === 'ta'
+                              ? '+ விருப்பமான பண்ணை & விரிவான முகவரி விவரங்கள் (பின்னரும் சேர்க்கலாம்)'
+                              : '+ Optional Farm & Detailed Pickup Address (Can add later in Profile)'}
+                          </span>
+                          <span>{showOptionalFarmDetails ? '▲' : '▼'}</span>
+                        </button>
+                      </div>
+
+                      {showOptionalFarmDetails && (
+                        <div className="auth-address-box">
+                          <div className="auth-address-grid">
+                            <div className="auth-field-half">
+                              <label>{t.farm} ({language === 'ta' ? 'விருப்பம்' : 'Optional'})</label>
+                              <input
+                                name="farm_name"
+                                type="text"
+                                placeholder={language === 'ta' ? 'எ.கா: பசுமை இயற்கை பண்ணை' : 'e.g. Green Valley Farm'}
+                                value={form.farm_name}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-half">
+                              <label>{t.taluk} ({language === 'ta' ? 'விருப்பம்' : 'Optional'})</label>
+                              <input
+                                name="taluk"
+                                type="text"
+                                placeholder={language === 'ta' ? 'எ.கா: காட்பாடி' : 'e.g. Katpadi'}
+                                value={form.taluk}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-half">
+                              <label>{t.farmAreaAcres} ({language === 'ta' ? 'விருப்பம்' : 'Optional'})</label>
+                              <input
+                                name="land_area"
+                                type="number"
+                                step="0.1"
+                                min="0.1"
+                                placeholder="e.g. 5"
+                                value={form.land_area}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-half">
+                              <label>{language === 'ta' ? 'நில அலகு' : 'Land Unit'}</label>
+                              <select name="land_unit" value={form.land_unit} onChange={updateField}>
+                                <option value="acres">{language === 'ta' ? 'ஏக்கர்' : 'Acres'}</option>
+                                <option value="hectares">{language === 'ta' ? 'ஹெக்டேர்' : 'Hectares'}</option>
+                                <option value="cents">{language === 'ta' ? 'சென்ட்' : 'Cents'}</option>
+                              </select>
+                            </div>
+
+                            <div className="auth-field-half">
+                              <label>{t.doorNo} ({language === 'ta' ? 'விருப்பம்' : 'Optional'})</label>
+                              <input
+                                name="door_no"
+                                type="text"
+                                placeholder={language === 'ta' ? 'எ.கா: 12/4B' : 'e.g. 12/4B or Survey No 45'}
+                                value={form.door_no}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-half">
+                              <label>{t.buildingNameFarmer}</label>
+                              <input
+                                name="building_name"
+                                type="text"
+                                placeholder={language === 'ta' ? 'எ.கா: கிருஷ்ணா பண்ணை' : 'e.g. Krishna Farm House'}
+                                value={form.building_name}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-full">
+                              <label>{t.streetName} ({language === 'ta' ? 'விருப்பம்' : 'Optional'})</label>
+                              <input
+                                name="street"
+                                type="text"
+                                placeholder={language === 'ta' ? 'எ.கா: மேலூர் மெயின் ரோடு' : 'e.g. Melur Main Road'}
+                                value={form.street}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-full">
+                              <label>{t.landmark}</label>
+                              <input
+                                name="landmark"
+                                type="text"
+                                placeholder={language === 'ta' ? 'எ.கா: பிள்ளையார் கோவில் அருகில்' : 'e.g. Near Pillayar Kovil'}
+                                value={form.landmark}
+                                onChange={updateField}
+                              />
+                            </div>
+
+                            <div className="auth-field-full">
+                              <label>{t.farmInstructions}</label>
+                              <textarea
+                                name="location_instructions"
+                                rows="2"
+                                placeholder={language === 'ta' ? 'பண்ணை வழித்தட குறிப்பு...' : 'Pickup directions if needed...'}
+                                value={form.location_instructions}
+                                onChange={updateField}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </>
                   )}
 

@@ -2,130 +2,69 @@ import React, { useState, useEffect } from 'react'
 import './MyOrders.css'
 import { getFarmerOrders, updateOrderStatus, createDispute } from './api'
 import {
-  ShoppingBag,
-  Truck,
   Phone,
   MapPin,
   CreditCard,
   AlertTriangle,
   CheckCircle2,
-  Clock,
-  ArrowLeft,
-  ChevronRight,
-  Info,
   Building2,
   PackageCheck,
-  AlertCircle
+  AlertCircle,
+  XCircle,
+  Truck
 } from 'lucide-react'
 
-function MyOrders({ language, onBack }) {
+const PROGRESS_STEPS = [
+  { key: 'New Request', en: 'Order Received', ta: 'ஆர்டர் வந்தது' },
+  { key: 'Accepted', en: 'Accepted', ta: 'ஏற்கப்பட்டது' },
+  { key: 'Preparing', en: 'Preparing', ta: 'தயாராகிறது' },
+  { key: 'Ready for Pickup', en: 'Ready for Pickup', ta: 'எடுக்கத் தயார்' },
+  { key: 'Completed', en: 'Completed', ta: 'முழுமை' }
+]
+
+function normalizeOrderStage(status) {
+  const s = (status || '').trim().toLowerCase()
+  if (s === 'new request' || s === 'new_request') return 'New Request'
+  if (s === 'accepted') return 'Accepted'
+  if (s === 'preparing' || s === 'processing') return 'Preparing'
+  if (s === 'ready for pickup' || s === 'ready_for_pickup') return 'Ready for Pickup'
+  if (s === 'dispatched' || s === 'in-transit') return 'Dispatched'
+  if (s === 'completed' || s === 'delivered') return 'Completed'
+  if (s === 'cancelled') return 'Cancelled'
+  if (s === 'disputed') return 'Disputed'
+  return 'Accepted'
+}
+
+function getStepIndex(stage) {
+  if (stage === 'New Request') return 0
+  if (stage === 'Accepted') return 1
+  if (stage === 'Preparing') return 2
+  if (stage === 'Ready for Pickup' || stage === 'Dispatched') return 3
+  if (stage === 'Completed') return 4
+  return -1
+}
+
+function MyOrders({ language }) {
   const isTamil = language === 'ta'
   const [orders, setOrders] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [disputeModalOrder, setDisputeModalOrder] = useState(null)
-  const [disputeType, setDisputeType] = useState('Payment Issue')
-  const [disputeDesc, setDisputeDesc] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [activeTabFilter, setActiveTabFilter] = useState('All')
 
-  const t = {
-    title: isTamil ? 'எனது ஆர்டர்கள்' : 'My Orders & Deliveries',
-    subtitle: isTamil
-      ? 'வாங்குபவர் ஆர்டர்களை ஏற்று, தயாரிப்பு, போக்குவரத்து மற்றும் கொடுப்பனவு நிலையை நிர்வகிக்கவும்.'
-      : 'Manage buyer orders, delivery stages, and direct payment confirmations.',
-    back: isTamil ? 'முகப்புக்குச் செல்ல' : 'Back to Dashboard',
-    orderId: isTamil ? 'ஆர்டர் எண்' : 'Order ID',
-    buyer: isTamil ? 'வாங்குபவர்' : 'Buyer',
-    crop: isTamil ? 'விளைபொருள்' : 'Crop',
-    quantity: isTamil ? 'அளவு' : 'Quantity',
-    price: isTamil ? 'விற்பனை விலை' : 'Unit Price',
-    amount: isTamil ? 'மொத்த தொகை' : 'Total Amount',
-    location: isTamil ? 'இடம்' : 'Location',
-    buyerContact: isTamil ? 'வாங்குபவர் கைபேசி' : 'Buyer Contact',
-    deliveryAddress: isTamil ? 'முழுமையான விநியோக முகவரி' : 'Buyer Delivery Address',
-    directPaymentNotice: isTamil
-      ? 'கவனத்திற்கு: கொடுப்பனவு விவசாயி மற்றும் வாங்குபவருக்கு இடையே நேரடியாகப் பரிவர்த்தனை செய்யப்படுகிறது.'
-      : 'Important: Payment is settled directly between farmer and buyer upon delivery and quality inspection.',
-    orderStatus: isTamil ? 'ஆர்டர் நிலை' : 'Order Status',
-    paymentStatus: isTamil ? 'கொடுப்பனவு நிலை' : 'Payment Status',
-    pendingPayment: isTamil ? 'நிலுவையில் உள்ளது' : 'Pending',
-    completedPayment: isTamil ? 'பெறப்பட்டது' : 'Completed',
-    disputedPayment: isTamil ? 'சிக்கல் உள்ளது' : 'Disputed',
-    confirmPaymentReceived: isTamil ? 'பணம் பெறப்பட்டது என உறுதிசெய்' : 'Confirm Payment Received',
-    reportIssue: isTamil ? 'சிக்கலைத் தெரிவிக்க' : 'Report Dispute',
-    submitDispute: isTamil ? 'புகார் சமர்ப்பிக்க' : 'Submit Dispute',
-    cancel: isTamil ? 'ரத்து' : 'Cancel',
-    noOrders: isTamil ? 'ஆர்டர்கள் எதுவும் இல்லை.' : 'No orders found in this category.'
-  }
-
-  // Lifecycle Order Status Steps
-  const orderLifecycle = [
-    { key: 'New Order', labelEn: 'New Order', labelTa: 'புதிய ஆர்டர்' },
-    { key: 'Accepted', labelEn: 'Accepted', labelTa: 'ஏற்றுக்கொள்ளப்பட்டது' },
-    { key: 'Preparing', labelEn: 'Preparing for Pickup', labelTa: 'தயாராகிறது' },
-    { key: 'In Transit', labelEn: 'In Transit', labelTa: 'பயணத்தில் உள்ளது' },
-    { key: 'Delivered', labelEn: 'Delivered', labelTa: 'வழங்கப்பட்டது' },
-    { key: 'Completed', labelEn: 'Completed', labelTa: 'முழுமை பெற்றது' },
-    { key: 'Cancelled', labelEn: 'Cancelled / Disputed', labelTa: 'ரத்து / சர்ச்சை' }
-  ]
-
-  const sampleOrders = [
-    {
-      id: 1,
-      orderNumber: 'AGR-1001',
-      buyer: 'Vellore Fresh Mart',
-      crop: 'Tomato',
-      quantity: 500,
-      price: 29,
-      amount: 14500,
-      location: 'Vellore',
-      buyerPhone: '+91 98401 23456',
-      deliveryAddress: 'Door 14, Gandhi Road, Katpadi, Vellore, Tamil Nadu - 632007',
-      deliveryInstructions: 'Deliver to back gate warehouse loading dock',
-      status: 'Accepted',
-      paymentStatus: 'Pending'
-    },
-    {
-      id: 2,
-      orderNumber: 'AGR-1002',
-      buyer: 'Green Supermarket',
-      crop: 'Onion',
-      quantity: 300,
-      price: 25,
-      amount: 7500,
-      location: 'Gudiyatham',
-      buyerPhone: '+91 98402 34567',
-      deliveryAddress: 'Main Bazaar, Gudiyatham, Vellore - 632602',
-      status: 'In Transit',
-      paymentStatus: 'Pending'
-    },
-    {
-      id: 3,
-      orderNumber: 'AGR-1003',
-      buyer: 'Salem Agro Traders',
-      crop: 'Potato',
-      quantity: 400,
-      price: 22,
-      amount: 8800,
-      location: 'Salem',
-      buyerPhone: '+91 98403 45678',
-      deliveryAddress: '32, Market Street, Shevapet, Salem - 636002',
-      status: 'Delivered',
-      paymentStatus: 'Completed'
-    }
-  ]
+  // Report a Problem modal
+  const [problemOrder, setProblemOrder] = useState(null)
+  const [problemType, setProblemType] = useState('Payment Issue')
+  const [problemDesc, setProblemDesc] = useState('')
 
   const fetchOrders = async () => {
     setLoading(true)
+    setError('')
     try {
       const data = await getFarmerOrders()
-      if (Array.isArray(data) && data.length > 0) {
-        setOrders(data)
-      } else {
-        setOrders(sampleOrders)
-      }
+      setOrders(Array.isArray(data) ? data : [])
     } catch (err) {
-      console.warn('API error, using sample orders:', err)
-      setOrders(sampleOrders)
+      setError(err.message || (isTamil ? 'ஆர்டர்களைப் பெற முடியவில்லை.' : 'Failed to load orders.'))
+      setOrders([])
     } finally {
       setLoading(false)
     }
@@ -135,238 +74,258 @@ function MyOrders({ language, onBack }) {
     fetchOrders()
   }, [])
 
-  const handleUpdateStatus = async (orderId, newStatus) => {
-    try {
-      await updateOrderStatus(orderId, { status: newStatus })
-    } catch (err) {
-      console.warn('API update error:', err)
-    }
-
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    )
-  }
-
-  const handleUpdatePayment = async (orderId, newPaymentStatus) => {
-    if (newPaymentStatus === 'Completed') {
-      const confirmDone = window.confirm(
+  const handleTransition = async (orderId, nextStatus) => {
+    if (nextStatus === 'Cancelled') {
+      const ok = window.confirm(
         isTamil
-          ? 'வாங்குபவரிடமிருந்து முழுத் தொகையும் பெறப்பட்டதா என்பதை உறுதிப்படுத்தவும்.'
-          : 'Please confirm that full payment has been directly received from the buyer.'
+          ? 'இந்த ஆர்டரை நிராகரிக்க / ரத்து செய்ய விரும்புகிறீர்களா?'
+          : 'Reject / cancel this order? Crop stock will be restored.'
       )
-      if (!confirmDone) return
+      if (!ok) return
     }
-
     try {
-      await updateOrderStatus(orderId, { payment_status: newPaymentStatus })
-    } catch (err) {
-      console.warn('API payment update error:', err)
-    }
-
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId ? { ...o, paymentStatus: newPaymentStatus } : o
+      const res = await updateOrderStatus(orderId, { status: nextStatus })
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, status: res.status || nextStatus, paymentStatus: res.payment_status || o.paymentStatus }
+            : o
+        )
       )
-    )
+    } catch (err) {
+      alert(err.message || 'Unable to update order status.')
+    }
   }
 
-  const handleDisputeSubmit = async (e) => {
-    e.preventDefault()
-    if (!disputeDesc.trim()) return
+  const handleMarkPaymentReceived = async (orderId) => {
+    const ok = window.confirm(
+      isTamil
+        ? 'வாங்குபவரிடமிருந்து நேரடியாகப் பணம் முழுமையாகப் பெறப்பட்டதா என்பதை உறுதிப்படுத்தவும்.'
+        : 'Confirm that you have received direct payment from the buyer?'
+    )
+    if (!ok) return
+    try {
+      await updateOrderStatus(orderId, { payment_status: 'Completed' })
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, paymentStatus: 'Completed' } : o))
+      )
+    } catch (err) {
+      alert(err.message || 'Failed to update payment confirmation.')
+    }
+  }
 
+  const handleProblemSubmit = async (e) => {
+    e.preventDefault()
+    if (!problemDesc.trim() || !problemOrder) return
     try {
       await createDispute({
-        order_id: disputeModalOrder.id,
-        issue_type: disputeType,
-        description: disputeDesc.trim()
+        order_id: problemOrder.id,
+        issue_type: problemType,
+        description: problemDesc.trim()
       })
-      alert(isTamil ? 'புகார் பதிவு செய்யப்பட்டது. ஆதரவுக் குழு தொடர்பு கொள்ளும்.' : 'Dispute issue reported successfully.')
-      // Mark as disputed
-      handleUpdatePayment(disputeModalOrder.id, 'Disputed')
-      setDisputeModalOrder(null)
-      setDisputeDesc('')
+      alert(isTamil ? 'உங்கள் புகார் பதிவு செய்யப்பட்டது.' : 'Your issue has been reported.')
+      setProblemOrder(null)
+      setProblemDesc('')
+      fetchOrders()
     } catch (err) {
-      alert(err.message || 'Failed to submit issue.')
+      alert(err.message || 'Failed to submit problem report.')
     }
   }
 
-  // Filter
   const filteredOrders = orders.filter((o) => {
+    const stage = normalizeOrderStage(o.status)
     if (activeTabFilter === 'All') return true
-    if (activeTabFilter === 'Active') return !['Delivered', 'Completed', 'Cancelled'].includes(o.status)
-    if (activeTabFilter === 'Completed') return o.status === 'Delivered' || o.status === 'Completed'
+    if (activeTabFilter === 'Active') return !['Completed', 'Cancelled'].includes(stage)
+    if (activeTabFilter === 'Completed') return stage === 'Completed'
     return true
   })
 
   return (
-    <div className="my-orders-container">
-      {/* Header */}
-      <div className="my-orders-header">
-        <div>
-          <h1 className="orders-title">
-            <ShoppingBag className="title-icon" size={28} />
-            {t.title}
-          </h1>
-          <p className="orders-subtitle">{t.subtitle}</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {error && (
+        <div className="agri-alert agri-alert-error">
+          <AlertCircle size={18} /> <span>{error}</span>
         </div>
-        {onBack && (
-          <button className="btn-back" onClick={onBack}>
-            <ArrowLeft size={16} />
-            {t.back}
+      )}
+
+      {/* Simple Tabs */}
+      <div className="orders-filter-tabs" style={{ marginBottom: 0 }}>
+        {[
+          { key: 'All', ta: `அனைத்து ஆர்டர்கள் (${orders.length})`, en: `All Orders (${orders.length})` },
+          { key: 'Active', ta: 'செயலில் உள்ளவை', en: 'In Progress' },
+          { key: 'Completed', ta: 'முழுமை பெற்றவை', en: 'Completed' }
+        ].map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            className={`filter-tab ${activeTabFilter === t.key ? 'active' : ''}`}
+            onClick={() => setActiveTabFilter(t.key)}
+          >
+            {isTamil ? t.ta : t.en}
           </button>
-        )}
+        ))}
       </div>
 
-      {/* Direct Payment Notice Banner */}
-      <div className="direct-payment-notice">
-        <Info size={20} className="notice-icon" />
-        <span>{t.directPaymentNotice}</span>
-      </div>
-
-      {/* Filter Tabs */}
-      <div className="orders-filter-tabs">
-        <button
-          className={`filter-tab ${activeTabFilter === 'All' ? 'active' : ''}`}
-          onClick={() => setActiveTabFilter('All')}
-        >
-          {isTamil ? 'அனைத்து ஆர்டர்கள்' : 'All Orders'} ({orders.length})
-        </button>
-        <button
-          className={`filter-tab ${activeTabFilter === 'Active' ? 'active' : ''}`}
-          onClick={() => setActiveTabFilter('Active')}
-        >
-          {isTamil ? 'செயலில் உள்ளவை' : 'Active / In Transit'}
-        </button>
-        <button
-          className={`filter-tab ${activeTabFilter === 'Completed' ? 'active' : ''}`}
-          onClick={() => setActiveTabFilter('Completed')}
-        >
-          {isTamil ? 'நிறைவடைந்தவை' : 'Completed / Delivered'}
-        </button>
-      </div>
-
-      {/* Orders List */}
       {loading ? (
-        <div className="loading-state">
-          <p>{isTamil ? 'ஆர்டர்கள் ஏற்றப்படுகின்றன...' : 'Loading orders...'}</p>
-        </div>
+        <div className="agri-loading-state"><p>{isTamil ? 'ஆர்டர்கள் ஏற்றப்படுகின்றன...' : 'Loading your orders...'}</p></div>
       ) : filteredOrders.length === 0 ? (
-        <div className="empty-state-card">
-          <PackageCheck size={40} className="empty-icon" />
-          <p>{t.noOrders}</p>
+        <div className="agri-empty-state">
+          <PackageCheck size={40} color="#668343" />
+          <h3>{isTamil ? 'ஆர்டர்கள் ஏதுமில்லை' : 'No Orders Found'}</h3>
+          <p>{isTamil ? 'வாங்குபவர்களிடமிருந்து வரும் ஆர்டர்கள் இங்கே தோன்றும்.' : 'Orders from buyers will appear here for easy tracking.'}</p>
         </div>
       ) : (
         <div className="orders-cards-list">
           {filteredOrders.map((order) => {
-            const currentStatus = order.status || 'Accepted'
-            const currentPayment = order.paymentStatus || 'Pending'
+            const stage = normalizeOrderStage(order.status)
+            const stepIdx = getStepIndex(stage)
+            const isCancelledOrDisputed = stage === 'Cancelled' || stage === 'Disputed'
+            const orderDate = order.createdAt ? order.createdAt.split('T')[0] : ''
+            const isPaid = order.paymentStatus === 'Completed'
 
             return (
               <div key={order.id} className="order-manage-card">
-                {/* Top Info Bar */}
+                {/* Header */}
                 <div className="order-top-bar">
                   <div className="order-buyer-name-group">
                     <Building2 size={18} className="buyer-icon" />
                     <span className="order-buyer-name">{order.buyer}</span>
                     <span className="order-id-chip">{order.orderNumber || `AGR-${order.id}`}</span>
+                    {orderDate && <span style={{ fontSize: '12px', color: 'var(--agri-text-muted)' }}>• {orderDate}</span>}
                   </div>
 
                   <div className="order-status-badges">
-                    <span className={`status-tag status-${currentStatus.toLowerCase().replace(/\s+/g, '-')}`}>
-                      {currentStatus}
-                    </span>
-                    <span className={`payment-tag payment-${currentPayment.toLowerCase()}`}>
+                    <span className="payment-tag" style={{ background: isPaid ? '#DCE8B9' : '#FFFBEB', color: isPaid ? '#294B2D' : '#92400E' }}>
                       <CreditCard size={12} />
-                      {currentPayment === 'Completed' ? t.completedPayment : currentPayment === 'Disputed' ? t.disputedPayment : t.pendingPayment}
+                      {isPaid
+                        ? (isTamil ? 'பணம் பெறப்பட்டதாகக் குறிக்கப்பட்டது' : 'Marked Paid by Farmer')
+                        : (isTamil ? 'நேரடி பணம் நிலுவை' : 'Direct Payment Pending')}
                     </span>
                   </div>
                 </div>
 
-                {/* Core Order Metrics */}
+                {/* Amazon-style Visual Progress Tracker */}
+                {!isCancelledOrDisputed ? (
+                  <div style={{ display: 'grid', gridTemplateColumns: `repeat(${PROGRESS_STEPS.length}, 1fr)`, gap: '6px', margin: '14px 0', background: '#F9F5EB', padding: '12px', borderRadius: '10px' }}>
+                    {PROGRESS_STEPS.map((st, idx) => {
+                      const done = idx <= stepIdx
+                      return (
+                        <div key={st.key} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '4px' }}>
+                          <div
+                            style={{
+                              width: '26px',
+                              height: '26px',
+                              borderRadius: '50%',
+                              background: done ? '#294B2D' : '#E5E7EB',
+                              color: done ? '#FFFFFF' : '#6B7280',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
+                            }}
+                          >
+                            {done ? '✓' : idx + 1}
+                          </div>
+                          <span style={{ fontSize: '11.5px', fontWeight: done ? 700 : 500, color: done ? '#294B2D' : '#6B7280' }}>
+                            {isTamil ? st.ta : st.en}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="agri-alert agri-alert-warn" style={{ margin: '12px 0' }}>
+                    <AlertTriangle size={16} />
+                    <span>
+                      {stage === 'Cancelled'
+                        ? (isTamil ? 'இந்த ஆர்டர் ரத்து செய்யப்பட்டது.' : 'This order was cancelled.')
+                        : (isTamil ? 'இந்த ஆர்டருக்கு சிக்கல் புகாரளிக்கப்பட்டுள்ளது.' : 'An issue has been reported on this order.')}
+                    </span>
+                  </div>
+                )}
+
+                {/* Order Summary Grid */}
                 <div className="order-details-grid">
-                  <div className="detail-item">
-                    <span className="detail-lbl">{t.crop}</span>
-                    <strong className="detail-val">{order.crop}</strong>
-                  </div>
-                  <div className="detail-item">
-                    <span className="detail-lbl">{t.quantity}</span>
-                    <strong className="detail-val">{order.quantity} kg</strong>
-                  </div>
-                  <div className="detail-item">
-                    <span className="detail-lbl">{t.price}</span>
-                    <strong className="detail-val">₹{order.price} / kg</strong>
-                  </div>
-                  <div className="detail-item">
-                    <span className="detail-lbl">{t.amount}</span>
-                    <strong className="detail-val price-highlight">
-                      ₹{Number(order.amount || (order.quantity * order.price)).toLocaleString()}
-                    </strong>
-                  </div>
+                  <div className="detail-item"><span className="detail-lbl">{isTamil ? 'பயிர்' : 'Crop'}</span><strong className="detail-val">{order.crop}</strong></div>
+                  <div className="detail-item"><span className="detail-lbl">{isTamil ? 'அளவு' : 'Quantity'}</span><strong className="detail-val">{order.quantity} kg</strong></div>
+                  <div className="detail-item"><span className="detail-lbl">{isTamil ? 'ஒப்புக்கொண்ட விலை' : 'Agreed Price'}</span><strong className="detail-val">₹{order.price} / kg</strong></div>
+                  <div className="detail-item"><span className="detail-lbl">{isTamil ? 'மொத்தத் தொகை' : 'Total Amount'}</span><strong className="detail-val price-highlight">₹{Number(order.amount || order.quantity * order.price).toLocaleString('en-IN')}</strong></div>
                 </div>
 
-                {/* Buyer Delivery Address & Contact (Essential Visibility) */}
+                {/* Pickup / Delivery Info */}
                 <div className="delivery-contact-panel">
-                  {order.buyerPhone && (
-                    <div className="contact-line">
-                      <Phone size={15} className="contact-icon" />
-                      <span>{t.buyerContact}: <strong>{order.buyerPhone}</strong></span>
-                    </div>
-                  )}
-
                   {order.deliveryAddress && (
                     <div className="address-line">
                       <MapPin size={15} className="address-icon" />
                       <div className="address-text">
-                        <strong>{t.deliveryAddress}:</strong> {order.deliveryAddress}
-                        {order.deliveryInstructions && (
-                          <div className="instructions-subtext">
-                            ({order.deliveryInstructions})
-                          </div>
-                        )}
+                        <strong>{isTamil ? 'விநியோகம் / எடுக்கும் விவரம்:' : 'Pickup / Delivery Details:'}</strong> {order.deliveryAddress}
                       </div>
                     </div>
                   )}
                 </div>
 
-                {/* Progression & Actions Bar */}
-                <div className="order-controls-bar">
-                  <div className="status-progression-select">
-                    <label>{t.orderStatus}:</label>
-                    <select
-                      value={currentStatus}
-                      onChange={(e) => handleUpdateStatus(order.id, e.target.value)}
-                    >
-                      {orderLifecycle.map((s) => (
-                        <option key={s.key} value={s.key}>
-                          {isTamil ? s.labelTa : s.labelEn}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="payment-controls">
-                    {currentPayment !== 'Completed' ? (
-                      <button
-                        className="btn-confirm-payment"
-                        onClick={() => handleUpdatePayment(order.id, 'Completed')}
-                      >
-                        <CheckCircle2 size={15} />
-                        {t.confirmPaymentReceived}
-                      </button>
-                    ) : (
-                      <span className="payment-confirmed-label">
-                        <CheckCircle2 size={16} />
-                        {isTamil ? 'பணம் உறுதிப்படுத்தப்பட்டது' : 'Payment Settled'}
-                      </span>
+                {/* Context-Sensitive Farmer-Friendly Actions */}
+                <div className="order-controls-bar" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {stage === 'New Request' && (
+                      <>
+                        <button type="button" className="agri-btn-primary" onClick={() => handleTransition(order.id, 'Accepted')}>
+                          <CheckCircle2 size={15} /> {isTamil ? 'ஆர்டரை ஏற்கவும்' : 'Accept Order'}
+                        </button>
+                        <button type="button" className="agri-btn-secondary" style={{ color: '#B91C1C', borderColor: '#FECACA' }} onClick={() => handleTransition(order.id, 'Cancelled')}>
+                          <XCircle size={15} /> {isTamil ? 'ஆர்டரை நிராகரி' : 'Reject Order'}
+                        </button>
+                      </>
                     )}
 
-                    <button
-                      className="btn-report-dispute"
-                      onClick={() => setDisputeModalOrder(order)}
-                    >
-                      <AlertTriangle size={14} />
-                      {t.reportIssue}
-                    </button>
+                    {stage === 'Accepted' && (
+                      <button type="button" className="agri-btn-primary" onClick={() => handleTransition(order.id, 'Preparing')}>
+                        {isTamil ? 'பயிரைத் தயார் செய்' : 'Start Preparing'}
+                      </button>
+                    )}
+
+                    {stage === 'Preparing' && (
+                      <button type="button" className="agri-btn-primary" onClick={() => handleTransition(order.id, 'Ready for Pickup')}>
+                        <PackageCheck size={15} /> {isTamil ? 'எடுக்கத் தயார் எனக் குறி' : 'Mark Ready for Pickup'}
+                      </button>
+                    )}
+
+                    {stage === 'Ready for Pickup' && (
+                      <button type="button" className="agri-btn-primary" onClick={() => handleTransition(order.id, 'Dispatched')}>
+                        <Truck size={15} /> {isTamil ? 'ஒப்படைக்கப்பட்டது என உறுதிசெய்' : 'Confirm Handover'}
+                      </button>
+                    )}
+
+                    {stage === 'Dispatched' && (
+                      <button type="button" className="agri-btn-primary" onClick={() => handleTransition(order.id, 'Completed')}>
+                        <CheckCircle2 size={15} /> {isTamil ? 'விற்பனை முடிந்தது' : 'Mark Completed'}
+                      </button>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                    {order.buyerPhone && (
+                      <a
+                        href={`tel:${order.buyerPhone}`}
+                        className="agri-btn-secondary"
+                        style={{ textDecoration: 'none', padding: '8px 12px', fontSize: '13px' }}
+                      >
+                        <Phone size={14} /> {isTamil ? 'வாங்குபவரைத் தொடர்புகொள்' : 'Contact Buyer'} ({order.buyerPhone})
+                      </a>
+                    )}
+
+                    {!isPaid && !isCancelledOrDisputed && ['Ready for Pickup', 'Dispatched', 'Completed'].includes(stage) && (
+                      <button type="button" className="agri-btn-secondary" onClick={() => handleMarkPaymentReceived(order.id)}>
+                        <CheckCircle2 size={14} /> {isTamil ? 'பணம் பெறப்பட்டது' : 'Confirm Cash/Direct Payment'}
+                      </button>
+                    )}
+
+                    {!isCancelledOrDisputed && (
+                      <button type="button" className="btn-report-dispute" onClick={() => setProblemOrder(order)}>
+                        <AlertTriangle size={14} /> {isTamil ? 'சிக்கலைப் புகாரளிக்க' : 'Report a Problem'}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -375,58 +334,35 @@ function MyOrders({ language, onBack }) {
         </div>
       )}
 
-      {/* Dispute Modal */}
-      {disputeModalOrder && (
-        <div className="modal-overlay">
-          <div className="modal-dialog">
+      {/* Simple Report a Problem Modal */}
+      {problemOrder && (
+        <div className="modal-overlay" onClick={() => setProblemOrder(null)}>
+          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>
-                <AlertCircle size={20} className="alert-red" />
-                {t.reportIssue}
-              </h3>
-              <button className="modal-close" onClick={() => setDisputeModalOrder(null)}>✕</button>
+              <h3><AlertTriangle size={18} color="#B91C1C" /> {isTamil ? 'ஆர்டர் சிக்கலைப் புகாரளிக்க' : 'Report a Problem'}</h3>
+              <button className="modal-close" onClick={() => setProblemOrder(null)}>✕</button>
             </div>
-            <form onSubmit={handleDisputeSubmit}>
+            <form onSubmit={handleProblemSubmit} style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div className="dispute-order-summary">
-                <strong>{disputeModalOrder.buyer}</strong>
-                <span>{disputeModalOrder.crop} • ₹{disputeModalOrder.amount}</span>
+                <strong>{problemOrder.buyer}</strong>
+                <span>{problemOrder.crop} • ₹{problemOrder.amount}</span>
               </div>
-
               <div className="form-group">
-                <label>{isTamil ? 'சிக்கலின் வகை' : 'Issue Type'}</label>
-                <select
-                  value={disputeType}
-                  onChange={(e) => setDisputeType(e.target.value)}
-                >
-                  <option value="Payment Issue">{isTamil ? 'பணம் பெறப்படவில்லை' : 'Payment Not Received'}</option>
-                  <option value="Delivery Refusal">{isTamil ? 'வாங்குபவர் ஏற்க மறுத்தார்' : 'Buyer Refused Delivery'}</option>
-                  <option value="Quality Dispute">{isTamil ? 'தரம் தொடர்பான சர்ச்சை' : 'Quality Dispute'}</option>
-                  <option value="Communication">{isTamil ? 'வாங்குபவரைத் தொடர்பு கொள்ள முடியவில்லை' : 'Unable to Contact Buyer'}</option>
+                <label>{isTamil ? 'என்ன சிக்கல்?' : 'What happened?'}</label>
+                <select value={problemType} onChange={(e) => setProblemType(e.target.value)}>
+                  <option value="Payment Issue">{isTamil ? 'பணம் இன்னும் வரவில்லை' : 'Payment not received'}</option>
+                  <option value="Delivery Refusal">{isTamil ? 'வாங்குபவர் பொருளை எடுக்க வரவில்லை' : 'Buyer did not pick up / refused'}</option>
+                  <option value="Communication">{isTamil ? 'வாங்குபவரைத் தொடர்பு கொள்ள முடியவில்லை' : 'Unable to reach buyer'}</option>
+                  <option value="Other">{isTamil ? 'மற்ற சிக்கல்' : 'Other issue'}</option>
                 </select>
               </div>
-
               <div className="form-group">
-                <label>{isTamil ? 'விவரங்களை விவரிக்கவும்' : 'Describe Details'}</label>
-                <textarea
-                  rows={3}
-                  value={disputeDesc}
-                  onChange={(e) => setDisputeDesc(e.target.value)}
-                  placeholder={isTamil ? 'சிக்கல் பற்றிய கூடுதல் தகவல்களை உள்ளிடவும்...' : 'Enter details about this order issue...'}
-                  required
-                />
+                <label>{isTamil ? 'சிறிய விளக்கம்' : 'Explain briefly'}</label>
+                <textarea rows={3} value={problemDesc} onChange={(e) => setProblemDesc(e.target.value)} required />
               </div>
-
               <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => setDisputeModalOrder(null)}
-                >
-                  {t.cancel}
-                </button>
-                <button type="submit" className="btn-dispute-submit">
-                  {t.submitDispute}
-                </button>
+                <button type="button" className="agri-btn-secondary" onClick={() => setProblemOrder(null)}>{isTamil ? 'ரத்து' : 'Cancel'}</button>
+                <button type="submit" className="btn-dispute-submit">{isTamil ? 'புகாரை அனுப்பு' : 'Submit Report'}</button>
               </div>
             </form>
           </div>

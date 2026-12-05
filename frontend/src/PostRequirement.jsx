@@ -1,200 +1,166 @@
 import React, { useState } from 'react'
 import './PostRequirement.css'
-import Logo from './Logo'
 import { postRequirement } from './api'
+import { CheckCircle2, ArrowLeft, ArrowRight, ClipboardCheck, AlertCircle } from 'lucide-react'
 
-function PostRequirement({ language, onBack, onSave }) {
+const DISTRICTS = [
+  'Vellore', 'Tirupattur', 'Ranipet', 'Salem', 'Coimbatore',
+  'Madurai', 'Thanjavur', 'Chennai', 'Tiruchirappalli', 'Erode'
+]
+
+function PostRequirement({ language, onSave }) {
+  const isTamil = language === 'ta'
+
+  const [step, setStep] = useState(1) // 1: Form, 2: Review before publishing
   const [cropName, setCropName] = useState('')
+  const [variety, setVariety] = useState('')
   const [quantity, setQuantity] = useState('')
   const [expectedPrice, setExpectedPrice] = useState('')
-  const [location, setLocation] = useState('')
+  const [expectedPriceMax, setExpectedPriceMax] = useState('')
+  const [requiredDate, setRequiredDate] = useState('')
+  const [deliveryPreference, setDeliveryPreference] = useState('Pickup or Delivery')
   const [district, setDistrict] = useState('Vellore')
+  const [location, setLocation] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
 
-  const content = {
-    ta: {
-      title: 'விளைபொருள் தேவை பதிவு',
-      subtitle: 'உங்களுக்குத் தேவையான விளைபொருள் விவரங்களைப் பதிவு செய்யுங்கள்',
-      crop: 'விளைபொருளின் பெயர்',
-      cropPlaceholder: 'உதாரணம்: தக்காளி',
-      quantity: 'தேவையான அளவு (கிலோ)',
-      price: 'எதிர்பார்க்கும் விலை (ஒரு கிலோ)',
-      location: 'விநியோக இடம் / நகரம்',
-      locationPlaceholder: 'உங்கள் ஊர் அல்லது கடை முகவரி',
-      district: 'மாவட்டம்',
-      notes: 'கூடுதல் குறிப்புகள் (விருப்பத்தேர்வு)',
-      notesPlaceholder: 'உதாரணம்: உடனடியாக ரொக்க பணம் தருகிறோம் / தினசரி தேவை',
-      submit: 'தேவையைப் பதிவு செய்க',
-      submitting: 'பதிவு செய்யப்படுகிறது...',
-      back: 'பின்செல்',
-      required: 'அனைத்து விவரங்களையும் நிரப்பவும்',
-      success: 'தேவை வெற்றிகரமாகப் பதிவு செய்யப்பட்டது!'
-    },
-    en: {
-      title: 'Post Your Requirement',
-      subtitle: 'Tell farmers what crops and quantities you need to purchase',
-      crop: 'Crop Name',
-      cropPlaceholder: 'Example: Tomato',
-      quantity: 'Required Quantity (kg)',
-      price: 'Expected Price (per kg)',
-      location: 'Delivery Location / City',
-      locationPlaceholder: 'Enter your shop or warehouse location',
-      district: 'District',
-      notes: 'Additional Notes (Optional)',
-      notesPlaceholder: 'Example: Daily procurement / Immediate cash settlement',
-      submit: 'Submit Requirement',
-      submitting: 'Submitting...',
-      back: 'Back',
-      required: 'Please fill in all the details',
-      success: 'Requirement submitted successfully to database!'
-    }
-  }
-
-  const t = content[language] || content.en
-
-  const handleSubmit = async (e) => {
+  const handleReviewNext = (e) => {
     e.preventDefault()
-
-    if (
-      !cropName.trim() ||
-      !quantity ||
-      Number(quantity) <= 0 ||
-      !expectedPrice ||
-      Number(expectedPrice) <= 0 ||
-      !location.trim()
-    ) {
-      alert(t.required)
+    setError('')
+    if (!cropName.trim() || Number(quantity) <= 0 || Number(expectedPrice) <= 0 || !location.trim()) {
+      setError(isTamil ? 'தேவையான அனைத்து தகவல்களையும் சரியாக உள்ளிடவும்.' : 'Please enter crop name, quantity, expected price, and location.')
       return
     }
+    setStep(2)
+  }
 
+  const handlePublish = async () => {
     setSubmitting(true)
+    setError('')
     try {
       const payload = {
         crop_name: cropName.trim(),
+        variety: variety.trim() || undefined,
         quantity: Number(quantity),
         expected_price: Number(expectedPrice),
+        expected_price_max: expectedPriceMax ? Number(expectedPriceMax) : undefined,
+        required_date: requiredDate || undefined,
+        delivery_preference: deliveryPreference,
         location: location.trim(),
-        district: district || location.trim(),
-        notes: notes.trim() || null
+        district,
+        notes: notes.trim() || undefined
       }
 
       const res = await postRequirement(payload)
-
-      const requirement = {
-        id: res.requirement_id || Date.now(),
-        cropName: cropName.trim(),
-        quantity: Number(quantity),
-        expectedPrice: Number(expectedPrice),
-        location: location.trim(),
-        district: district,
-        createdAt: new Date().toISOString()
+      alert(isTamil ? 'உங்கள் தேவை வெற்றிகரமாகப் பதிவு செய்யப்பட்டது!' : 'Your requirement has been published to farmers!')
+      if (onSave) {
+        onSave({
+          id: res.requirement_id || Date.now(),
+          cropName: payload.crop_name,
+          quantity: payload.quantity,
+          expectedPrice: payload.expected_price,
+          location: payload.location,
+          district: payload.district,
+          createdAt: new Date().toISOString()
+        })
       }
-
-      onSave(requirement)
-      alert(t.success)
     } catch (err) {
-      alert(err.message || 'Failed to submit requirement.')
+      setError(err.message || 'Failed to submit requirement.')
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <div className="post-requirement-page">
-      <header className="requirement-header">
-        <Logo variant="dark" size="sm" />
-        <button onClick={onBack}>{t.back}</button>
-      </header>
-
-      <main className="requirement-main">
-        <div className="requirement-welcome">
-          <h1>{t.title}</h1>
-          <p>{t.subtitle}</p>
+    <div style={{ maxWidth: '760px', margin: '0 auto' }}>
+      {error && (
+        <div className="agri-alert agri-alert-error">
+          <AlertCircle size={18} /> <span>{error}</span>
         </div>
+      )}
 
-        <form className="requirement-form" onSubmit={handleSubmit}>
-          <div className="requirement-field">
-            <label>{t.crop}</label>
-            <input
-              type="text"
-              placeholder={t.cropPlaceholder}
-              value={cropName}
-              onChange={(e) => setCropName(e.target.value)}
-              required
-            />
+      {step === 1 ? (
+        <form className="agri-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }} onSubmit={handleReviewNext}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+            <div className="form-group">
+              <label>{isTamil ? 'தேவைப்படும் பயிர் *' : 'Crop Needed *'}</label>
+              <input type="text" placeholder={isTamil ? 'எ.கா. தக்காளி, நெல்' : 'e.g. Tomato, Paddy'} value={cropName} onChange={(e) => setCropName(e.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'ரகம் (விருப்பம்)' : 'Preferred Variety (Optional)'}</label>
+              <input type="text" placeholder={isTamil ? 'எ.கா. நாட்டு, சன்ன ரகம்' : 'e.g. Country, Hybrid'} value={variety} onChange={(e) => setVariety(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'தேவைப்படும் அளவு (kg) *' : 'Required Quantity (kg) *'}</label>
+              <input type="number" min="1" step="any" placeholder="e.g. 500" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'தேவைப்படும் தேதி' : 'Required By Date'}</label>
+              <input type="date" value={requiredDate} onChange={(e) => setRequiredDate(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'எதிர்பார்க்கும் விலை (₹ / kg) *' : 'Target Price Min (₹ / kg) *'}</label>
+              <input type="number" min="1" step="0.5" placeholder="e.g. 28" value={expectedPrice} onChange={(e) => setExpectedPrice(e.target.value)} required />
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'அதிகபட்ச விலை வரம்பு (விருப்பம்)' : 'Target Price Max (Optional ₹/kg)'}</label>
+              <input type="number" min="1" step="0.5" placeholder="e.g. 34" value={expectedPriceMax} onChange={(e) => setExpectedPriceMax(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'விநியோக விருப்பம்' : 'Delivery / Pickup Preference'}</label>
+              <select value={deliveryPreference} onChange={(e) => setDeliveryPreference(e.target.value)}>
+                <option value="Pickup or Delivery">{isTamil ? 'பண்ணை அல்லது விநியோகம் (இரண்டும்)' : 'Pickup or Delivery'}</option>
+                <option value="Pickup from Farm">{isTamil ? 'பண்ணையில் இருந்து நேரடியாக எடுத்துக்கொள்வேன்' : 'Pickup from Farm'}</option>
+                <option value="Seller Delivery">{isTamil ? 'விவசாயி விநியோகம் தேவை' : 'Farmer Delivery Preferred'}</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>{isTamil ? 'மாவட்டம் *' : 'District *'}</label>
+              <select value={district} onChange={(e) => setDistrict(e.target.value)}>
+                {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label>{isTamil ? 'கடை / கொள்முதல் இடம் *' : 'Market / Delivery Location *'}</label>
+              <input type="text" placeholder={isTamil ? 'எ.கா. வேலூர் மொத்த சந்தை' : 'e.g. Vellore Main Mandi'} value={location} onChange={(e) => setLocation(e.target.value)} required />
+            </div>
+            <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+              <label>{isTamil ? 'கூடுதல் குறிப்புகள்' : 'Additional Notes'}</label>
+              <textarea rows={2} placeholder={isTamil ? 'தரம் அல்லது பேக்கிங் தொடர்பான விவரங்கள்...' : 'e.g. Sorted Grade A required, immediate cash payment'} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </div>
           </div>
 
-          <div className="requirement-field">
-            <label>{t.quantity}</label>
-            <input
-              type="number"
-              min="1"
-              placeholder="Example: 500"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              required
-            />
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="submit" className="agri-btn-primary">
+              {isTamil ? 'மதிப்பாய்வுக்குச் செல்ல' : 'Review Requirement'} <ArrowRight size={16} />
+            </button>
           </div>
-
-          <div className="requirement-field">
-            <label>{t.price}</label>
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              placeholder="Example: 30"
-              value={expectedPrice}
-              onChange={(e) => setExpectedPrice(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="requirement-field">
-            <label>{t.district}</label>
-            <select
-              value={district}
-              onChange={e => setDistrict(e.target.value)}
-              style={{ width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #cbdccf', fontSize: '15px' }}
-            >
-              <option value="Vellore">Vellore / வேலூர்</option>
-              <option value="Tirupattur">Tirupattur / திருப்பத்தூர்</option>
-              <option value="Ranipet">Ranipet / ராணிப்பேட்டை</option>
-              <option value="Salem">Salem / சேலம்</option>
-              <option value="Coimbatore">Coimbatore / கோயம்புத்தூர்</option>
-              <option value="Madurai">Madurai / மதுரை</option>
-              <option value="Thanjavur">Thanjavur / தஞ்சாவூர்</option>
-              <option value="Chennai">Chennai / சென்னை</option>
-              <option value="Tiruchirappalli">Tiruchirappalli / திருச்சி</option>
-            </select>
-          </div>
-
-          <div className="requirement-field">
-            <label>{t.location}</label>
-            <input
-              type="text"
-              placeholder={t.locationPlaceholder}
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="requirement-field">
-            <label>{t.notes}</label>
-            <input
-              type="text"
-              placeholder={t.notesPlaceholder}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-
-          <button type="submit" className="requirement-submit" disabled={submitting}>
-            {submitting ? t.submitting : t.submit}
-          </button>
         </form>
-      </main>
+      ) : (
+        <div className="agri-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <h2 style={{ margin: 0, fontSize: '19px', color: '#294B2D', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <ClipboardCheck size={20} /> {isTamil ? 'வெளியிடும் முன் சரிபார்க்கவும்' : 'Review Your Requirement'}
+          </h2>
+          <div style={{ background: '#F9F5EB', padding: '16px', borderRadius: '10px', display: 'grid', gap: '8px', fontSize: '14.5px' }}>
+            <div><strong>{isTamil ? 'பயிர்:' : 'Crop:'}</strong> {cropName}{variety ? ` (${variety})` : ''}</div>
+            <div><strong>{isTamil ? 'அளவு:' : 'Quantity:'}</strong> {quantity} kg</div>
+            <div><strong>{isTamil ? 'விலை வரம்பு:' : 'Target Price:'}</strong> ₹{expectedPrice}{expectedPriceMax ? ` - ₹${expectedPriceMax}` : ''} / kg</div>
+            <div><strong>{isTamil ? 'தேவைப்படும் தேதி:' : 'Required By:'}</strong> {requiredDate || (isTamil ? 'குறிப்பிடப்படவில்லை' : 'Flexible')}</div>
+            <div><strong>{isTamil ? 'விநியோக விருப்பம்:' : 'Preference:'}</strong> {deliveryPreference}</div>
+            <div><strong>{isTamil ? 'இடம்:' : 'Location:'}</strong> {location}, {district}</div>
+            {notes && <div><strong>{isTamil ? 'குறிப்பு:' : 'Notes:'}</strong> {notes}</div>}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+            <button type="button" className="agri-btn-secondary" onClick={() => setStep(1)}>
+              <ArrowLeft size={15} /> {isTamil ? 'திருத்து' : 'Back to Edit'}
+            </button>
+            <button type="button" className="agri-btn-primary" onClick={handlePublish} disabled={submitting}>
+              <CheckCircle2 size={16} /> {submitting ? '...' : (isTamil ? 'தேவையை வெளியிடு' : 'Publish Requirement')}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

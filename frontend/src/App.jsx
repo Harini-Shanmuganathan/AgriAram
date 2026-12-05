@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import { getCurrentUser, logoutUser, getMyCrops, browseCrops, getMyRequirements } from './api'
+import { getCurrentUser, logoutUser, getFarmerSummary, getBuyerSummary } from './api'
 import './App.css'
 
 import AuthPage from './AuthPage'
+import FarmerLayout from './FarmerLayout'
+import BuyerLayout from './BuyerLayout'
 import FarmerDashboard from './FarmerDashboard'
 import BuyerDashboard from './BuyerDashboard'
 import FarmerProfile from './FarmerProfile'
@@ -19,19 +21,37 @@ import BuyerNotifications from './BuyerNotifications'
 
 import AddCrop from './AddCrop'
 import MyCrops from './MyCrops'
-import BuyerOffers from './BuyerOffers'
-import RecommendedBuyers from './RecommendedBuyers'
+import FindBuyers from './FindBuyers'
 import MyOrders from './MyOrders'
 import Notifications from './Notifications'
+import SalesHistory from './SalesHistory'
+import PriceForecastPage from './PriceForecastPage'
 
+import {
+  Sprout,
+  Package,
+  Tag,
+  Search,
+  ShoppingBag,
+  Bell,
+  History,
+  User,
+  TrendingUp,
+  ClipboardPlus
+} from 'lucide-react'
+
+import './FarmerTheme.css'
 import './FarmerDashboard.css'
 import './BuyerDashboard.css'
 import './AddCrop.css'
 import './MyCrops.css'
 import './BuyerOffers.css'
-import './RecommendedBuyers.css'
+import './FindBuyers.css'
 import './MyOrders.css'
 import './Notifications.css'
+import './GroupSelling.css'
+import './SalesHistory.css'
+import './FarmerProfile.css'
 import './BuyerOrders.css'
 import './BuyerNotifications.css'
 import './BrowseCrops.css'
@@ -49,75 +69,62 @@ function App() {
 
   const [farmerName, setFarmerName] = useState('')
   const [buyerName, setBuyerName] = useState('')
+  const [profilePhoto, setProfilePhoto] = useState('')
+  const [unreadNotifications, setUnreadNotifications] = useState(0)
+  const [findBuyersCropId, setFindBuyersCropId] = useState(null)
 
   const [checkingSession, setCheckingSession] = useState(
     () => Boolean(sessionStorage.getItem('access_token'))
   )
-
-  const [crops, setCrops] = useState([])
-  const [requirements, setRequirements] = useState([])
 
   const handleLanguageChange = (lang) => {
     setLanguage(lang)
     localStorage.setItem('agriaramLanguage', lang)
   }
 
-  // Check existing session & fetch data from backend
+  const syncUserContext = async (navigateToHome = false) => {
+    const token = sessionStorage.getItem('access_token')
+    if (!token) return
+    try {
+      const user = await getCurrentUser()
+      const role = user.role === 'farmer' ? 'Farmer' : 'Buyer'
+      const name = user.full_name || sessionStorage.getItem('full_name') || ''
+      setSelectedRole(role)
+      setProfilePhoto(user.profile_photo || user?.profile?.profile_photo || '')
+
+      if (role === 'Farmer') {
+        setFarmerName(name)
+        if (navigateToHome) setPage('farmerDashboard')
+        getFarmerSummary()
+          .then((s) => setUnreadNotifications(Number(s?.unread_notifications || 0)))
+          .catch(() => {})
+      } else {
+        setBuyerName(name)
+        if (navigateToHome) setPage('buyerDashboard')
+        getBuyerSummary()
+          .then((s) => setUnreadNotifications(Number(s?.unread_notifications || 0)))
+          .catch(() => {})
+      }
+    } catch {
+      logoutUser()
+      setPage('home')
+    }
+  }
+
+  // Check existing session & fetch metadata from backend
   useEffect(() => {
     const checkSession = async () => {
       const token = sessionStorage.getItem('access_token')
-
       if (!token) {
         setCheckingSession(false)
         return
       }
-
-      try {
-        const user = await getCurrentUser()
-        const role = user.role === 'farmer' ? 'Farmer' : 'Buyer'
-        const name = user.full_name || sessionStorage.getItem('full_name') || ''
-
-        setSelectedRole(role)
-
-        if (role === 'Farmer') {
-          setFarmerName(name)
-          setPage('farmerDashboard')
-          try {
-            const data = await getMyCrops()
-            if (Array.isArray(data)) setCrops(data)
-          } catch {}
-        } else {
-          setBuyerName(name)
-          setPage('buyerDashboard')
-          try {
-            const [cData, rData] = await Promise.all([
-              browseCrops().catch(() => []),
-              getMyRequirements().catch(() => [])
-            ])
-            if (Array.isArray(cData)) setCrops(cData)
-            if (Array.isArray(rData)) setRequirements(rData)
-          } catch {}
-        }
-      } catch (error) {
-        logoutUser()
-        setPage('home')
-      } finally {
-        setCheckingSession(false)
-      }
+      await syncUserContext(true)
+      setCheckingSession(false)
     }
 
     checkSession()
   }, [])
-
-  const saveCrops = (updatedCrops) => {
-    setCrops(updatedCrops)
-    localStorage.setItem('agriaramCrops', JSON.stringify(updatedCrops))
-  }
-
-  const saveRequirements = (updatedRequirements) => {
-    setRequirements(updatedRequirements)
-    localStorage.setItem('agriaramRequirements', JSON.stringify(updatedRequirements))
-  }
 
   const content = {
     ta: {
@@ -222,174 +229,273 @@ function App() {
             setBuyerName(name)
             setPage('buyerDashboard')
           }
+          syncUserContext(false)
         }}
       />
     )
   }
 
+  const handleLogout = () => {
+    logoutUser()
+    setFarmerName('')
+    setBuyerName('')
+    setProfilePhoto('')
+    setUnreadNotifications(0)
+    setSelectedRole('')
+    setPage('home')
+  }
+
+  const isTa = language === 'ta'
+
+  const renderWithFarmerLayout = ({ title, subtitle, icon, showBack = true }, node) => (
+    <FarmerLayout
+      language={language}
+      onLanguageChange={handleLanguageChange}
+      farmerName={farmerName}
+      profilePhoto={profilePhoto}
+      unreadNotifications={unreadNotifications}
+      onNavigateNotifications={() => setPage('notifications')}
+      onNavigateProfile={() => setPage('farmerProfile')}
+      onLogout={handleLogout}
+      onNavigateDashboard={() => setPage('farmerDashboard')}
+      pageTitle={title}
+      pageSubtitle={subtitle}
+      pageIcon={icon}
+      showBack={showBack}
+    >
+      {node}
+    </FarmerLayout>
+  )
+
+  const renderWithBuyerLayout = ({ title, subtitle, icon, showBack = true }, node) => (
+    <BuyerLayout
+      language={language}
+      onLanguageChange={handleLanguageChange}
+      buyerName={buyerName}
+      profilePhoto={profilePhoto}
+      unreadNotifications={unreadNotifications}
+      onNavigateNotifications={() => setPage('buyerNotifications')}
+      onNavigateProfile={() => setPage('buyerProfile')}
+      onLogout={handleLogout}
+      onNavigateDashboard={() => setPage('buyerDashboard')}
+      pageTitle={title}
+      pageSubtitle={subtitle}
+      pageIcon={icon}
+      showBack={showBack}
+    >
+      {node}
+    </BuyerLayout>
+  )
+
   // Farmer Profile
   if (page === 'farmerProfile') {
-    return (
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'எனது சுயவிவரம்' : 'My Profile',
+        subtitle: isTa ? 'உங்கள் தனிப்பட்ட மற்றும் பண்ணை விவரங்களைப் பார்க்க மற்றும் புதுப்பிக்க.' : 'Manage your photo, farm details, pickup area, language, and password.',
+        icon: User
+      },
       <FarmerProfile
         language={language}
-        onBack={() => setPage('farmerDashboard')}
+        onLanguageChange={handleLanguageChange}
+        onProfileUpdated={(u) => {
+          if (u?.full_name) setFarmerName(u.full_name)
+          if (u?.profile_photo !== undefined) setProfilePhoto(u.profile_photo)
+        }}
       />
     )
   }
 
   // Buyer Profile
   if (page === 'buyerProfile') {
-    return (
+    return renderWithBuyerLayout(
+      {
+        title: isTa ? 'வாங்குபவர் சுயவிவரம்' : 'Buyer Profile',
+        subtitle: isTa ? 'வணிக விவரம், டெலிவரி முகவரி, புகைப்படம் மற்றும் கடவுச்சொல்.' : 'Manage business details, delivery address, photo, and security settings.',
+        icon: User
+      },
       <BuyerProfile
         language={language}
-        onBack={() => setPage('buyerDashboard')}
+        onLanguageChange={handleLanguageChange}
+        onProfileUpdated={(u) => {
+          if (u?.full_name) setBuyerName(u.full_name)
+          if (u?.profile_photo !== undefined) setProfilePhoto(u.profile_photo)
+        }}
       />
     )
   }
 
-  // Farmer - Add Crop
+  // Farmer - Add Crop (AI Crop Quality Check integrated inside)
   if (page === 'addCrop') {
-    return (
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'உங்கள் பயிரை விற்பனை செய்யுங்கள்' : 'Sell Your Crop',
+        subtitle: isTa ? 'வாங்குபவர்கள் உங்கள் விளைபொருளை எளிதாகக் கண்டறிந்து வாங்க பயிர் விவரங்களை வழங்கவும்.' : 'Provide crop details so buyers can easily discover and purchase your produce.',
+        icon: Sprout
+      },
       <AddCrop
         language={language}
+        hideHeader
         onBack={() => setPage('farmerDashboard')}
-        onSave={(newCrop) => {
-          saveCrops([newCrop, ...crops])
-          alert(
-            language === 'ta'
-              ? 'விளைபொருள் வெற்றிகரமாக சேமிக்கப்பட்டது!'
-              : 'Crop saved successfully to database!'
-          )
-          setPage('farmerDashboard')
-        }}
+        onSave={() => setPage('myCrops')}
       />
     )
   }
 
-  // Farmer - My Crops
+  // Farmer - My Crops (Unsold Crop Recovery integrated inside)
   if (page === 'myCrops') {
-    return (
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'எனது பயிர்கள்' : 'My Crops',
+        subtitle: isTa ? 'பதிவிட்ட பயிர்கள், மீதமுள்ள அளவு மற்றும் மீட்பு வழிகாட்டல்.' : 'Manage listed crops, stock quantities, and unsold crop recovery suggestions.',
+        icon: Package
+      },
       <MyCrops
         language={language}
-        crops={crops}
-        onBack={() => setPage('farmerDashboard')}
-        onDeleteCrop={(id) => {
-          const updatedCrops = crops.filter(c => c.id !== id)
-          saveCrops(updatedCrops)
-        }}
-        onUpdateCrop={(updatedCrop) => {
-          const updatedCrops = crops.map(c =>
-            c.id === updatedCrop.id ? updatedCrop : c
-          )
-          saveCrops(updatedCrops)
+        onAddCrop={() => setPage('addCrop')}
+        onFindBuyers={(cropId) => {
+          setFindBuyersCropId(cropId || null)
+          setPage('findBuyers')
         }}
       />
     )
   }
 
-  // Farmer - Buyer Offers
-  if (page === 'buyerOffers') {
-    return (
-      <BuyerOffers
-        language={language}
-        onBack={() => setPage('farmerDashboard')}
-      />
+  // Farmer - Find Buyers (Recommendations + Offers + Calculations integrated inside)
+  if (page === 'findBuyers' || page === 'recommendedBuyers' || page === 'buyerOffers') {
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'வாங்குபவர்களைத் தேடு' : 'Find Buyers',
+        subtitle: isTa ? 'பொருந்தும் வாங்குபவர்கள், செலவுக்குப் பின் நிகரத் தொகை மற்றும் சலுகைகள்.' : 'Select a crop, compare buyer returns after expenses, and manage offers.',
+        icon: Search
+      },
+      <FindBuyers language={language} initialCropId={findBuyersCropId} />
     )
   }
 
-  // Farmer - Recommended Buyers
-  if (page === 'recommendedBuyers') {
-    return (
-      <RecommendedBuyers
-        language={language}
-        onBack={() => setPage('farmerDashboard')}
-      />
+  // Farmer - Price Forecast
+  if (page === 'priceForecast') {
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'விலை முன்னறிவிப்பு' : 'Price Forecast',
+        subtitle: isTa ? 'தினசரி சந்தை விலை நிலவரம் மற்றும் 2, 3, 7 நாள் கணிப்புகள்.' : 'Daily mandi reference updates and short-term regression estimates.',
+        icon: TrendingUp
+      },
+      <PriceForecastPage language={language} />
     )
   }
 
   // Farmer - My Orders
   if (page === 'myOrders') {
-    return (
-      <MyOrders
-        language={language}
-        onBack={() => setPage('farmerDashboard')}
-      />
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'எனது ஆர்டர்கள்' : 'My Orders',
+        subtitle: isTa ? 'ஆர்டர் கோரிக்கைகள், விநியோக நிலை மற்றும் கட்டண உறுதிப்படுத்தல்.' : 'Accept buyer requests, update preparation/dispatch status, and confirm payments.',
+        icon: ShoppingBag
+      },
+      <MyOrders language={language} />
     )
   }
 
-  // Farmer - Notifications
+  // Farmer - Sales History
+  if (page === 'salesHistory') {
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'விற்பனை வரலாறு' : 'Sales History',
+        subtitle: isTa ? 'நிறைவடைந்த விற்பனைகள் மற்றும் பெற்ற மொத்த வருவாய்.' : 'Review completed transactions and verified net earnings.',
+        icon: History
+      },
+      <SalesHistory language={language} />
+    )
+  }
+
+  // Farmer - Notifications (Bell Icon)
   if (page === 'notifications') {
-    return (
+    return renderWithFarmerLayout(
+      {
+        title: isTa ? 'அறிவிப்புகள்' : 'Notifications',
+        subtitle: isTa ? 'புதிய சலுகைகள், பயிர் காலாவதி மற்றும் ஆர்டர் அறிவிப்புகள்.' : 'View new offers, crop reminders, and order status updates.',
+        icon: Bell
+      },
       <Notifications
         language={language}
-        onBack={() => setPage('farmerDashboard')}
+        onNavigatePage={(dest) => setPage(dest)}
+        onNotificationsUpdated={(cnt) => setUnreadNotifications(cnt)}
       />
     )
   }
 
   // Buyer - Browse Crops
   if (page === 'browseCrops') {
-    return (
-      <BrowseCrops
-        crops={crops}
-        language={language}
-        onBack={() => setPage('buyerDashboard')}
-      />
+    return renderWithBuyerLayout(
+      {
+        title: isTa ? 'விளைபொருட்களைப் பார்க்க' : 'Browse Crops',
+        subtitle: isTa ? 'விலை, இடம், அளவு மற்றும் தரம் வாரியாக புதிய பயிர்களைத் தேடுங்கள்.' : 'Filter fresh farm listings by crop, location, price, quantity, and quality.',
+        icon: Sprout
+      },
+      <BrowseCrops language={language} />
     )
   }
 
   // Buyer - Post Requirement
   if (page === 'postRequirement') {
-    return (
+    return renderWithBuyerLayout(
+      {
+        title: isTa ? 'தேவை பதிவு செய்ய' : 'Post Requirement',
+        subtitle: isTa ? 'உங்களுக்குத் தேவையான பயிர் விவரங்களைச் சரிபார்த்து வெளியிடுங்கள்.' : 'Publish your produce demand with quantity, target date, and price range.',
+        icon: ClipboardPlus
+      },
       <PostRequirement
         language={language}
-        onBack={() => setPage('buyerDashboard')}
-        onSave={(requirement) => {
-          saveRequirements([requirement, ...requirements])
-          setPage('buyerDashboard')
-        }}
+        onSave={() => setPage('myBuyerOffers')}
       />
     )
   }
 
-  // Buyer - My Offers
+  // Buyer - My Offers & Posted Requirements
   if (page === 'myBuyerOffers') {
-    return (
-      <MyBuyerOffers
-        requirements={requirements}
-        language={language}
-        onBack={() => setPage('buyerDashboard')}
-        onDelete={(id) => {
-          const updated = requirements.filter(r => r.id !== id)
-          saveRequirements(updated)
-        }}
-      />
+    return renderWithBuyerLayout(
+      {
+        title: isTa ? 'எனது தேவைகள் & சலுகைகள்' : 'My Offers',
+        subtitle: isTa ? 'நிலுவை, ஏற்கப்பட்ட, நிராகரிக்கப்பட்ட மற்றும் எதிர் சலுகைகளைக் காண்க.' : 'Track all pending, accepted, rejected, and countered offers.',
+        icon: Tag
+      },
+      <MyBuyerOffers language={language} />
     )
   }
 
   // Buyer - My Orders
   if (page === 'buyerOrders') {
-    return (
-      <BuyerOrders
-        language={language}
-        onBack={() => setPage('buyerDashboard')}
-      />
+    return renderWithBuyerLayout(
+      {
+        title: isTa ? 'எனது ஆர்டர்கள்' : 'My Orders',
+        subtitle: isTa ? 'உங்கள் ஆர்டர் நிலை மற்றும் டெலிவரி விவரங்களைக் கண்காணிக்கவும்.' : 'Track order approval, dispatch status, delivery confirmation, and issues.',
+        icon: ShoppingBag
+      },
+      <BuyerOrders language={language} />
     )
   }
 
-  // Buyer - Notifications
+  // Buyer - Notifications (Bell Icon)
   if (page === 'buyerNotifications') {
-    return (
+    return renderWithBuyerLayout(
+      {
+        title: isTa ? 'அறிவிப்புகள்' : 'Notifications',
+        subtitle: isTa ? 'விவசாயி சலுகைகள் மற்றும் ஆர்டர் புதுப்பிப்புகள்.' : 'Stay updated on farmer offers, requirement replies, and deliveries.',
+        icon: Bell
+      },
       <BuyerNotifications
         language={language}
-        onBack={() => setPage('buyerDashboard')}
+        onNavigatePage={(dest) => setPage(dest)}
+        onNotificationsUpdated={(cnt) => setUnreadNotifications(cnt)}
       />
     )
   }
 
   // Buyer Dashboard
   if (page === 'buyerDashboard') {
-    return (
+    return renderWithBuyerLayout(
+      { showBack: false },
       <BuyerDashboard
         language={language}
         buyerName={buyerName}
@@ -398,34 +504,27 @@ function App() {
         onMyOffers={() => setPage('myBuyerOffers')}
         onOrders={() => setPage('buyerOrders')}
         onNotifications={() => setPage('buyerNotifications')}
-        onLogout={() => {
-          logoutUser()
-          setBuyerName('')
-          setSelectedRole('')
-          setPage('home')
-        }}
+        onProfile={() => setPage('buyerProfile')}
       />
     )
   }
 
-  // Farmer Dashboard
+  // Farmer Dashboard (Strictly 6 core activities)
   if (page === 'farmerDashboard') {
-    return (
+    return renderWithFarmerLayout(
+      { showBack: false },
       <FarmerDashboard
         language={language}
         farmerName={farmerName}
         onAddCrop={() => setPage('addCrop')}
         onMyCrops={() => setPage('myCrops')}
-        onOffers={() => setPage('buyerOffers')}
-        onRecommendations={() => setPage('recommendedBuyers')}
-        onOrders={() => setPage('myOrders')}
-        onNotifications={() => setPage('notifications')}
-        onLogout={() => {
-          logoutUser()
-          setFarmerName('')
-          setSelectedRole('')
-          setPage('home')
+        onFindBuyers={() => {
+          setFindBuyersCropId(null)
+          setPage('findBuyers')
         }}
+        onPriceForecast={() => setPage('priceForecast')}
+        onOrders={() => setPage('myOrders')}
+        onSalesHistory={() => setPage('salesHistory')}
       />
     )
   }

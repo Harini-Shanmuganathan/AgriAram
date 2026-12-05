@@ -46,7 +46,41 @@ const SUGGESTIONS = {
   ]
 }
 
-export default function AIChatWidget({ language, onNavigateToAuth }) {
+const FARMER_SUGGESTIONS = {
+  ta: [
+    'இன்றைய தக்காளி விலை என்ன?',
+    'எப்படி அதிக லாபம் பெறுவது?',
+    'வாங்குபவர்களை எப்படித் தேடுவது?',
+    'பயிர் தரத்தை எப்படிச் சரிபார்ப்பது?',
+    'மீதமுள்ள பயிர்களை என்ன செய்வது?'
+  ],
+  en: [
+    'What is tomato price today?',
+    'How do I calculate net return?',
+    'How to find suitable buyers?',
+    'How does crop quality estimation work?',
+    'How to handle unsold crops?'
+  ]
+}
+
+const BUYER_SUGGESTIONS = {
+  ta: [
+    'இன்றைய தக்காளி விலை என்ன?',
+    'பயிர்களை எப்படித் தேடுவது?',
+    'என் தேவையை எப்படிப் பதிவிடுவது?',
+    'ஆர்டர் நிலையை எங்கே பார்ப்பது?',
+    'சலுகைகளை எப்படி அனுப்புவது?'
+  ],
+  en: [
+    'What is tomato price today?',
+    'How do I browse available crops?',
+    'How to post a buyer requirement?',
+    'Where can I track my orders?',
+    'How to send an offer to a farmer?'
+  ]
+}
+
+export default function AIChatWidget({ language, onNavigateToAuth, userRole = 'visitor', userName = '' }) {
   const prefs = loadVoicePrefs()
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -102,9 +136,17 @@ export default function AIChatWidget({ language, onNavigateToAuth }) {
   // ── Welcome message when widget opens ─────────────────────────────────────
   useEffect(() => {
     if (open && messages.length === 0) {
-      const welcomeText = isTamil
-        ? 'வணக்கம்! நான் அக்ரிஅறம் AI உதவியாளர். விவசாயம், சந்தை விலை, பதிவு முறை — எதை வேண்டுமானாலும் கேளுங்கள்! அல்லது "AI மூலம் பதிவு செய்" என்பதைத் தேர்ந்தெடுக்கவும்.'
-        : 'Hello! I am the AgriAram AI Assistant. Ask me anything about agriculture, crop prices, or choose "Register with AI" for guided account setup!'
+      const welcomeText = userRole === 'farmer'
+        ? (isTamil
+            ? `வணக்கம்${userName ? ` ${userName}` : ''}! நான் அக்ரிஅறம் விவசாய உதவியாளர். சந்தை விலை, பயிர் தரம், வாங்குபவர் சலுகைகள் குறித்து கேளுங்கள்.`
+            : `Hello${userName ? ` ${userName}` : ''}! I am your AgriAram Assistant. Ask me about market prices, selling crops, or finding buyers.`)
+        : userRole === 'buyer'
+          ? (isTamil
+              ? `வணக்கம்${userName ? ` ${userName}` : ''}! நான் அக்ரிஅறம் வாங்குபவர் உதவியாளர். பயிர் தேடல், தேவை பதிவு, சலுகை மற்றும் ஆர்டர் விவரங்களைக் கேளுங்கள்.`
+              : `Hello${userName ? ` ${userName}` : ''}! I am your AgriAram Buyer Assistant. Ask me about browsing crops, posting requirements, or tracking orders.`)
+          : (isTamil
+              ? 'வணக்கம்! நான் அக்ரிஅறம் AI உதவியாளர். விவசாயம், சந்தை விலை, பதிவு முறை — எதை வேண்டுமானாலும் கேளுங்கள்! அல்லது "AI மூலம் பதிவு செய்" என்பதைத் தேர்ந்தெடுக்கவும்.'
+              : 'Hello! I am the AgriAram AI Assistant. Ask me anything about agriculture, crop prices, or choose "Register with AI" for guided account setup!')
       setMessages([{
         sender: 'assistant',
         text: welcomeText,
@@ -762,7 +804,7 @@ export default function AIChatWidget({ language, onNavigateToAuth }) {
     stopAudio()
 
     try {
-      const res = await aiChat(q, widgetLang, 'visitor', voiceGender, speechSpeed)
+      const res = await aiChat(q, widgetLang, userRole || 'visitor', voiceGender, speechSpeed)
       const reply = res.reply || res.text_response || (
         isTamil ? 'மன்னிக்கவும், தகவலைப் பெற முடியவில்லை.' : 'Sorry, could not process your request.'
       )
@@ -784,7 +826,12 @@ export default function AIChatWidget({ language, onNavigateToAuth }) {
     }
   }
 
-  const suggestions = SUGGESTIONS[widgetLang] || SUGGESTIONS.ta
+  const suggestionSource = userRole === 'farmer'
+    ? FARMER_SUGGESTIONS
+    : userRole === 'buyer'
+      ? BUYER_SUGGESTIONS
+      : SUGGESTIONS
+  const suggestions = suggestionSource[widgetLang] || suggestionSource.ta
 
   return (
     <>

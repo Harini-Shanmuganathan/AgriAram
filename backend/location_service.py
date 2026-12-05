@@ -137,3 +137,58 @@ def lookup_pincode(pincode: str) -> dict:
         }
 
     return {"success": False, "message": "Pincode not found"}
+
+
+def reverse_geocode_coords(lat: float, lon: float) -> dict:
+    """
+    Converts GPS latitude/longitude into a readable Indian address using OpenStreetMap Nominatim.
+    Never invents or silently substitutes an approximate address on failure.
+    """
+    try:
+        url = (
+            f"https://nominatim.openstreetmap.org/reverse?format=jsonv2"
+            f"&lat={float(lat)}&lon={float(lon)}&addressdetails=1&accept-language=en"
+        )
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "AgriAramSmartMarketplace/1.0 (contact@agriaram.local)"},
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            addr = data.get("address") or {}
+            if not addr:
+                return {"success": False, "detail": "No readable address returned for these coordinates."}
+
+            door_no = addr.get("house_number") or ""
+            street = addr.get("road") or addr.get("residential") or addr.get("neighbourhood") or ""
+            village = (
+                addr.get("village")
+                or addr.get("suburb")
+                or addr.get("town")
+                or addr.get("hamlet")
+                or addr.get("city")
+                or ""
+            )
+            taluk = addr.get("county") or addr.get("state_district") or ""
+            district = (addr.get("state_district") or addr.get("city_district") or addr.get("city") or "").replace(" District", "").strip()
+            state = addr.get("state") or ""
+            pincode = addr.get("postcode") or ""
+
+            return {
+                "success": True,
+                "latitude": float(lat),
+                "longitude": float(lon),
+                "door_no": door_no,
+                "street": street,
+                "village": village,
+                "taluk": taluk,
+                "district": district,
+                "state": state,
+                "pincode": pincode,
+                "display_name": data.get("display_name") or "",
+            }
+    except Exception as e:
+        return {
+            "success": False,
+            "detail": f"Reverse geocoding unavailable ({str(e)}). Please enter your address manually.",
+        }

@@ -2,8 +2,10 @@ import os
 import re
 import json
 import random
+import asyncio
 import jwt
-from datetime import datetime, timedelta, timezone
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone, date
 from dotenv import load_dotenv
 
 from fastapi import FastAPI, HTTPException, Depends, Query, Request, status
@@ -17,7 +19,7 @@ from database import get_db_connection
 from sms_service import generate_otp, send_sms_otp
 from quality_ai import analyze_crop_image
 from price_forecasting import get_all_market_prices, get_crop_forecast
-from location_service import lookup_pincode, estimate_district_distance, estimate_transport_cost
+from location_service import lookup_pincode, estimate_district_distance, estimate_transport_cost, reverse_geocode_coords, calculate_haversine_distance
 from voice_service import process_voice_query
 from ai_service import generate_ai_chat_response, synthesize_speech_base64, DEFAULT_VOICES
 
@@ -31,10 +33,151 @@ ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440
 security = HTTPBearer()
 password_hash = PasswordHash.recommended()
 
+
+def ensure_schema_columns():
+    """Safely add additive nullable columns needed by enhanced Farmer & Buyer pages."""
+    additions = [
+        ("users", "profile_photo", "LONGTEXT NULL"),
+        ("users", "preferred_language", "VARCHAR(10) DEFAULT 'ta'"),
+        ("users", "is_phone_verified", "TINYINT(1) DEFAULT 0"),
+        ("farmer_profiles", "main_crops", "VARCHAR(255) NULL"),
+        ("farmer_profiles", "farming_type", "VARCHAR(100) NULL"),
+        ("crops", "crop_category", "VARCHAR(100) NULL"),
+        ("crops", "harvest_date", "DATE NULL"),
+        ("crops", "available_until", "DATE NULL"),
+        ("crops", "notes", "TEXT NULL"),
+        ("crops", "unsold_notified_at", "DATETIME NULL"),
+        ("crops", "pickup_door_no", "VARCHAR(50) NULL"),
+        ("crops", "pickup_street", "VARCHAR(150) NULL"),
+        ("crops", "pickup_village", "VARCHAR(120) NULL"),
+        ("crops", "pickup_taluk", "VARCHAR(120) NULL"),
+        ("crops", "pickup_pincode", "VARCHAR(20) NULL"),
+        ("crops", "pickup_landmark", "VARCHAR(150) NULL"),
+        ("crops", "pickup_instructions", "TEXT NULL"),
+        ("crops", "location_source", "VARCHAR(30) NULL"),
+        ("requirements", "required_date", "DATE NULL"),
+        ("requirements", "delivery_preference", "VARCHAR(50) NULL"),
+        ("requirements", "expected_price_max", "DECIMAL(10,2) NULL"),
+    ]
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        for table_name, col_name, col_def in additions:
+            cur.execute(
+                """
+                SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = %s
+                """,
+                (table_name, col_name)
+            )
+            exists = cur.fetchone()[0] > 0
+            if not exists:
+                cur.execute(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}")
+        conn.commit()
+    except Exception as e:
+        print(f"Schema check warning: {e}")
+    finally:
+        if cur: cur.close()
+        if conn and conn.is_connected(): conn.close()
+
+
+def check_unsold_and_expiring_crops():
+    """
+    Monitors active/partially-sold crops for approaching or passed available_until dates.
+    Sends deduplicated notifications without ever altering prices or selling without consent.
+    """
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        today = date.today()
+        soon_cutoff = today + timedelta(days=2)
+
+        cur.execute(
+            """
+            SELECT c.crop_id, c.farmer_id, c.crop_name, c.available_quantity, c.price,
+                   c.available_until, c.status, c.unsold_notified_at
+            FROM crops c
+            WHERE c.available_quantity > 0
+              AND c.available_until IS NOT NULL
+              AND c.status IN ('Available', 'Active', 'Partially Sold', 'Needs Attention', 'Expired')
+            """
+        )
+        rows = cur.fetchall()
+        for row in rows:
+            avail_until = row["available_until"]
+            if isinstance(avail_until, datetime):
+                avail_until = avail_until.date()
+
+            last_notified = row.get("unsold_notified_at")
+            notified_recently = bool(last_notified and (datetime.now() - last_notified) < timedelta(hours=20))
+
+            if avail_until < today:
+                if row["status"] in ("Available", "Active", "Partially Sold"):
+                    cur.execute("UPDATE crops SET status = 'Needs Attention' WHERE crop_id = %s", (row["crop_id"],))
+                if not notified_recently:
+                    qty = float(row["available_quantity"])
+                    add_notification(
+                        cur,
+                        row["farmer_id"],
+                        f"Unsold crop needs attention: {row['crop_name']}",
+                        f"Your {qty:g} kg of {row['crop_name']} passed its Available Until date ({avail_until}). Open My Crops to review matching buyers or revise your price.",
+                        "unsold_recovery",
+                        "myCrops"
+                    )
+                    cur.execute("UPDATE crops SET unsold_notified_at = NOW() WHERE crop_id = %s", (row["crop_id"],))
+            elif avail_until <= soon_cutoff and not notified_recently:
+                qty = float(row["available_quantity"])
+                add_notification(
+                    cur,
+                    row["farmer_id"],
+                    f"Crop availability ending soon: {row['crop_name']}",
+                    f"Your {qty:g} kg of {row['crop_name']} is available until {avail_until}. Check Find Buyers or My Crops to connect with buyers in time.",
+                    "crop_expiring",
+                    "myCrops"
+                )
+                cur.execute("UPDATE crops SET unsold_notified_at = NOW() WHERE crop_id = %s", (row["crop_id"],))
+        conn.commit()
+    except Exception as e:
+        print(f"Unsold crop scheduler warning: {e}")
+    finally:
+        if cur: cur.close()
+        if conn and conn.is_connected(): conn.close()
+
+
+_scheduler_task = None
+
+
+async def _unsold_scheduler_loop():
+    while True:
+        try:
+            check_unsold_and_expiring_crops()
+        except Exception:
+            pass
+        await asyncio.sleep(6 * 3600)
+
+
+@asynccontextmanager
+async def lifespan(app_instance: FastAPI):
+    ensure_schema_columns()
+    check_unsold_and_expiring_crops()
+    global _scheduler_task
+    _scheduler_task = asyncio.create_task(_unsold_scheduler_loop())
+    try:
+        yield
+    finally:
+        if _scheduler_task:
+            _scheduler_task.cancel()
+
+
 app = FastAPI(
     title="AgriAram API",
     description="Smart Farmer-Buyer Marketplace with Tamil Voice Assistance & MySQL backend",
-    version="2.0.0"
+    version="2.0.0",
+    lifespan=lifespan
 )
 
 app.add_middleware(
@@ -138,6 +281,14 @@ def get_pincode_details(pincode: str):
     res = lookup_pincode(pincode)
     if not res.get("success"):
         raise HTTPException(status_code=404, detail="Pincode not found or lookup failed.")
+    return res
+
+
+@app.get("/location/reverse-geocode")
+def reverse_geocode_endpoint(lat: float, lon: float):
+    res = reverse_geocode_coords(lat, lon)
+    if not res.get("success"):
+        raise HTTPException(status_code=503, detail=res.get("detail") or "Unable to resolve address from coordinates.")
     return res
 
 
@@ -327,19 +478,19 @@ class UserBase(BaseModel):
 
 
 class FarmerRegistration(UserBase):
-    farm_name: str = Field(min_length=1, max_length=150)
-    land_area: float = Field(gt=0)
-    land_unit: str | None = Field(default="acres", max_length=20)
-    # Farm Address (Compulsory)
-    door_no: str = Field(min_length=1, max_length=50)
-    street: str = Field(min_length=1, max_length=150)
+    # Essential Farm Location (Approximate discovery location)
     area_village: str = Field(min_length=1, max_length=100)
     pincode: str = Field(min_length=6, max_length=10)
-    taluk: str = Field(min_length=1, max_length=100)
     district: str = Field(min_length=1, max_length=100)
     state: str = Field(default="Tamil Nadu", min_length=1, max_length=100)
     country: str = Field(default="India", max_length=50)
-    # Optional Fields
+    # Optional Farm & Detailed Pickup Fields (can also be added later via My Profile)
+    farm_name: str | None = Field(default=None, max_length=150)
+    land_area: float | None = Field(default=None)
+    land_unit: str | None = Field(default="acres", max_length=20)
+    door_no: str | None = Field(default=None, max_length=50)
+    street: str | None = Field(default=None, max_length=150)
+    taluk: str | None = Field(default=None, max_length=100)
     village: str | None = None
     building_name: str | None = None
     landmark: str | None = None
@@ -357,16 +508,26 @@ class FarmerRegistration(UserBase):
             raise ValueError("Enter a valid 6-digit Indian Pincode")
         return val
 
-    @field_validator("land_area")
+    @field_validator("land_area", mode="before")
     @classmethod
     def validate_land_area(cls, value):
+        if value is None or str(value).strip() == "":
+            return None
         try:
             val = float(value)
             if val <= 0:
                 raise ValueError("Farm area must be greater than 0")
             return val
         except (TypeError, ValueError):
-            raise ValueError("Total farm area must be a valid positive number in acres")
+            raise ValueError("Total farm area must be a valid positive number")
+
+    @field_validator("farm_name", "door_no", "street", "taluk", "building_name", "landmark", "location_instructions", mode="before")
+    @classmethod
+    def normalize_optional_str(cls, value):
+        if value is None:
+            return None
+        s = str(value).strip()
+        return s or None
 
 
 class BuyerRegistration(UserBase):
@@ -665,7 +826,8 @@ def login(user: UserLogin):
         where_clause = " OR ".join(query_conditions)
         cur.execute(
             f"""
-            SELECT user_id, full_name, email, phone, password_hash, role, is_active
+            SELECT user_id, full_name, email, phone, password_hash, role, is_active,
+                   profile_photo, preferred_language, is_phone_verified
             FROM users
             WHERE {where_clause}
             """,
@@ -707,7 +869,7 @@ def login(user: UserLogin):
             cur.execute("""
                 SELECT farm_name, village, district, state, pincode, land_area, land_unit,
                        latitude, longitude, door_no, building_name, street, area_village, landmark, taluk, country,
-                       location_instructions
+                       location_instructions, main_crops, farming_type
                 FROM farmer_profiles WHERE user_id = %s
             """, (db_user["user_id"],))
             profile_info = cur.fetchone() or {}
@@ -719,6 +881,10 @@ def login(user: UserLogin):
                 FROM buyer_profiles WHERE user_id = %s
             """, (db_user["user_id"],))
             profile_info = cur.fetchone() or {}
+
+        profile_info["profile_photo"] = db_user.get("profile_photo")
+        profile_info["preferred_language"] = db_user.get("preferred_language") or "en"
+        profile_info["is_phone_verified"] = bool(db_user.get("is_phone_verified"))
 
         token = create_access_token({
             "sub": str(db_user["user_id"]),
@@ -734,6 +900,9 @@ def login(user: UserLogin):
             "user_id": db_user["user_id"],
             "full_name": db_user["full_name"],
             "role": db_user["role"],
+            "profile_photo": db_user.get("profile_photo"),
+            "preferred_language": db_user.get("preferred_language") or "en",
+            "is_phone_verified": bool(db_user.get("is_phone_verified")),
             "profile": profile_info
         }
     finally:
@@ -750,7 +919,7 @@ def get_current_user_profile(current_user: dict = Depends(get_current_user)):
         cur = conn.cursor(dictionary=True)
         cur.execute(
             """
-            SELECT user_id, full_name, email, phone, role, created_at
+            SELECT user_id, full_name, email, phone, role, profile_photo, preferred_language, is_phone_verified, created_at
             FROM users
             WHERE user_id = %s
             """,
@@ -768,12 +937,19 @@ def get_current_user_profile(current_user: dict = Depends(get_current_user)):
             cur.execute("SELECT * FROM buyer_profiles WHERE user_id = %s", (u["user_id"],))
             profile_data = cur.fetchone() or {}
 
+        profile_data["profile_photo"] = u.get("profile_photo")
+        profile_data["preferred_language"] = u.get("preferred_language") or "en"
+        profile_data["is_phone_verified"] = bool(u.get("is_phone_verified"))
+
         return {
             "user_id": u["user_id"],
             "full_name": u["full_name"],
             "email": u["email"],
             "phone": u["phone"],
             "role": u["role"],
+            "profile_photo": u.get("profile_photo"),
+            "preferred_language": u.get("preferred_language") or "en",
+            "is_phone_verified": bool(u.get("is_phone_verified")),
             "profile": profile_data
         }
     finally:
@@ -784,9 +960,13 @@ def get_current_user_profile(current_user: dict = Depends(get_current_user)):
 class ProfileUpdate(BaseModel):
     full_name: str | None = None
     email: str | None = None
+    profile_photo: str | None = None
+    preferred_language: str | None = None
     farm_name: str | None = None
     land_area: float | None = None
     land_unit: str | None = None
+    main_crops: str | None = None
+    farming_type: str | None = None
     location_instructions: str | None = None
     business_name: str | None = None
     buyer_type: str | None = None
@@ -804,6 +984,40 @@ class ProfileUpdate(BaseModel):
     pincode: str | None = None
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=6)
+
+
+@app.post("/me/change-password")
+def change_password(body: ChangePasswordRequest, current_user: dict = Depends(get_current_user)):
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        user_id = current_user["user_id"]
+
+        cur.execute("SELECT password_hash FROM users WHERE user_id = %s", (user_id,))
+        row = cur.fetchone()
+        if not row or not row.get("password_hash"):
+            raise HTTPException(status_code=404, detail="User account not found.")
+
+        if not password_hash.verify(body.current_password, row["password_hash"]):
+            raise HTTPException(status_code=400, detail="Current password is incorrect.")
+
+        if body.current_password == body.new_password:
+            raise HTTPException(status_code=400, detail="New password must be different from current password.")
+
+        new_hash = password_hash.hash(body.new_password)
+        cur.execute("UPDATE users SET password_hash = %s WHERE user_id = %s", (new_hash, user_id))
+        conn.commit()
+        return {"success": True, "message": "Password changed successfully!"}
+    finally:
+        if cur: cur.close()
+        if conn and conn.is_connected(): conn.close()
+
+
 @app.put("/me")
 def update_current_user_profile(body: ProfileUpdate, current_user: dict = Depends(get_current_user)):
     conn = None
@@ -813,12 +1027,28 @@ def update_current_user_profile(body: ProfileUpdate, current_user: dict = Depend
         cur = conn.cursor(dictionary=True)
         user_id = current_user["user_id"]
 
-        # Update users table if full_name is provided
+        # Update users table fields
+        u_updates = []
+        u_params = []
         if body.full_name and len(body.full_name.strip()) >= 2:
-            cur.execute("UPDATE users SET full_name = %s WHERE user_id = %s", (body.full_name.strip(), user_id))
+            u_updates.append("full_name = %s")
+            u_params.append(body.full_name.strip())
 
-        if body.email and "@" in body.email:
-            cur.execute("UPDATE users SET email = %s WHERE user_id = %s", (body.email.strip().lower(), user_id))
+        if body.email is not None and "@" in body.email:
+            u_updates.append("email = %s")
+            u_params.append(body.email.strip().lower())
+
+        if body.profile_photo is not None:
+            u_updates.append("profile_photo = %s")
+            u_params.append(body.profile_photo if body.profile_photo.strip() else None)
+
+        if body.preferred_language is not None and body.preferred_language.strip().lower() in ("en", "ta"):
+            u_updates.append("preferred_language = %s")
+            u_params.append(body.preferred_language.strip().lower())
+
+        if u_updates:
+            u_params.append(user_id)
+            cur.execute(f"UPDATE users SET {', '.join(u_updates)} WHERE user_id = %s", tuple(u_params))
 
         # Check role
         cur.execute("SELECT role FROM users WHERE user_id = %s", (user_id,))
@@ -837,6 +1067,12 @@ def update_current_user_profile(body: ProfileUpdate, current_user: dict = Depend
             if body.land_unit is not None:
                 f_updates.append("land_unit = %s")
                 f_params.append(body.land_unit.strip())
+            if body.main_crops is not None:
+                f_updates.append("main_crops = %s")
+                f_params.append(body.main_crops.strip() or None)
+            if body.farming_type is not None:
+                f_updates.append("farming_type = %s")
+                f_params.append(body.farming_type.strip() or None)
             if body.door_no is not None:
                 f_updates.append("door_no = %s")
                 f_params.append(body.door_no.strip())
@@ -959,17 +1195,41 @@ def get_farmer_summary(current_user: dict = Depends(require_farmer)):
 
         user_id = current_user["user_id"]
 
-        # Crops count
-        cur.execute("SELECT COUNT(*) AS total_crops, SUM(available_quantity) AS total_kg FROM crops WHERE farmer_id = %s", (user_id,))
-        crop_stats = cur.fetchone() or {"total_crops": 0, "total_kg": 0}
+        # Crops count (total and active available listings)
+        cur.execute(
+            """
+            SELECT
+                COUNT(*) AS total_crops,
+                SUM(CASE WHEN status IN ('Available', 'Active', 'Partially Sold', 'Needs Attention') AND available_quantity > 0 THEN 1 ELSE 0 END) AS active_listings,
+                COALESCE(SUM(available_quantity), 0) AS total_kg
+            FROM crops
+            WHERE farmer_id = %s
+            """,
+            (user_id,)
+        )
+        crop_stats = cur.fetchone() or {"total_crops": 0, "active_listings": 0, "total_kg": 0}
 
-        # Offers count
+        # Pending Offers count
         cur.execute("SELECT COUNT(*) AS active_offers FROM offers WHERE farmer_id = %s AND status = 'Pending'", (user_id,))
         offers_stat = cur.fetchone() or {"active_offers": 0}
 
-        # Orders count & Earnings
-        cur.execute("SELECT COUNT(*) AS total_orders, COALESCE(SUM(net_farmer_amount), 0) AS total_earnings FROM orders WHERE farmer_id = %s", (user_id,))
-        orders_stat = cur.fetchone() or {"total_orders": 0, "total_earnings": 0}
+        # Orders count (total, in-progress/to-track, and completed sales earnings ONLY)
+        cur.execute(
+            """
+            SELECT
+                COUNT(*) AS total_orders,
+                SUM(CASE WHEN status NOT IN ('Completed', 'Delivered', 'Cancelled') THEN 1 ELSE 0 END) AS orders_to_track,
+                SUM(CASE WHEN status != 'Cancelled' AND (status = 'Completed' OR (status = 'Delivered' AND payment_status = 'Completed') OR payment_status = 'Completed') THEN 1 ELSE 0 END) AS completed_orders,
+                COALESCE(SUM(
+                    CASE WHEN status != 'Cancelled' AND (status = 'Completed' OR (status = 'Delivered' AND payment_status = 'Completed') OR payment_status = 'Completed')
+                    THEN net_farmer_amount ELSE 0 END
+                ), 0) AS total_earnings
+            FROM orders
+            WHERE farmer_id = %s
+            """,
+            (user_id,)
+        )
+        orders_stat = cur.fetchone() or {"total_orders": 0, "orders_to_track": 0, "completed_orders": 0, "total_earnings": 0}
 
         # Unread notifications
         cur.execute("SELECT COUNT(*) AS unread_notifications FROM notifications WHERE user_id = %s AND is_read = 0", (user_id,))
@@ -977,9 +1237,12 @@ def get_farmer_summary(current_user: dict = Depends(require_farmer)):
 
         return {
             "total_crops": crop_stats["total_crops"] or 0,
+            "active_listings": int(crop_stats["active_listings"] or 0),
             "total_crop_kg": float(crop_stats["total_kg"] or 0),
             "active_offers": offers_stat["active_offers"] or 0,
             "total_orders": orders_stat["total_orders"] or 0,
+            "orders_to_track": int(orders_stat["orders_to_track"] or 0),
+            "completed_orders": int(orders_stat["completed_orders"] or 0),
             "total_earnings": float(orders_stat["total_earnings"] or 0),
             "unread_notifications": notif_stat["unread_notifications"] or 0
         }
@@ -999,7 +1262,7 @@ def get_buyer_summary(current_user: dict = Depends(require_buyer)):
         user_id = current_user["user_id"]
 
         # Available crops count
-        cur.execute("SELECT COUNT(*) AS available_crops FROM crops WHERE status = 'Available'")
+        cur.execute("SELECT COUNT(*) AS available_crops FROM crops WHERE status IN ('Available', 'Active', 'Partially Sold') AND available_quantity > 0")
         crops_stat = cur.fetchone() or {"available_crops": 0}
 
         # Active requirements
@@ -1047,6 +1310,7 @@ def estimate_quality_endpoint(req: QualityEstimateRequest):
 
 class CropCreate(BaseModel):
     crop_name: str = Field(min_length=2, max_length=100)
+    crop_category: str = Field(default="", max_length=100)
     variety: str = Field(default="", max_length=100)
     quantity: float = Field(gt=0)
     price: float = Field(gt=0)
@@ -1055,10 +1319,21 @@ class CropCreate(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     location_address: str | None = None
+    pickup_door_no: str | None = None
+    pickup_street: str | None = None
+    pickup_village: str | None = None
+    pickup_taluk: str | None = None
     district: str | None = None
     state: str | None = None
-    quality_grade: str | None = "Good"
-    quality_score: int | None = 85
+    pickup_pincode: str | None = None
+    pickup_landmark: str | None = None
+    pickup_instructions: str | None = None
+    location_source: str | None = None
+    quality_grade: str | None = None
+    quality_score: int | None = None
+    harvest_date: str | None = None
+    available_until: str | None = None
+    notes: str | None = None
     captured_at: str | None = None
 
 
@@ -1072,10 +1347,14 @@ def add_crop(crop: CropCreate, current_user: dict = Depends(require_farmer)):
 
         user_id = current_user["user_id"]
 
-        # Run AI Quality analysis on photo if not provided
-        quality = analyze_crop_image(crop.main_photo, crop.crop_name)
-        grade = quality.get("quality_grade", crop.quality_grade or "Good")
-        score = quality.get("quality_score", crop.quality_score or 85)
+        # Run AI Quality analysis on photo
+        quality = analyze_crop_image(crop.main_photo, crop.crop_name) if crop.main_photo else {"success": False}
+        if quality.get("success") and quality.get("quality_grade"):
+            grade = quality.get("quality_grade")
+            score = quality.get("quality_score")
+        else:
+            grade = None
+            score = None
 
         # Get farmer district if not provided
         district = crop.district
@@ -1096,19 +1375,41 @@ def add_crop(crop: CropCreate, current_user: dict = Depends(require_farmer)):
         else:
             captured_dt = datetime.now()
 
+        harvest_dt = None
+        if crop.harvest_date:
+            try:
+                harvest_dt = datetime.fromisoformat(crop.harvest_date[:10]).date()
+            except Exception:
+                harvest_dt = None
+
+        avail_until_dt = None
+        if crop.available_until:
+            try:
+                avail_until_dt = datetime.fromisoformat(crop.available_until[:10]).date()
+            except Exception:
+                avail_until_dt = None
+
+        approx_addr = crop.location_address or ", ".join(
+            p for p in [crop.pickup_village, crop.pickup_taluk, district, state] if p
+        ) or None
+
         cur.execute(
             """
             INSERT INTO crops (
-                farmer_id, crop_name, variety, quantity, available_quantity,
+                farmer_id, crop_name, crop_category, variety, quantity, available_quantity,
                 price, unit, main_photo, latitude, longitude, location_address,
+                pickup_door_no, pickup_street, pickup_village, pickup_taluk, pickup_pincode,
+                pickup_landmark, pickup_instructions, location_source,
                 district, state, quality_grade, quality_score, quality_details,
+                harvest_date, available_until, notes,
                 verification_status, status, captured_at
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Available', %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Available', %s)
             """,
             (
                 user_id,
                 crop.crop_name.strip(),
+                crop.crop_category.strip() or None,
                 crop.variety.strip(),
                 crop.quantity,
                 crop.quantity,
@@ -1117,23 +1418,35 @@ def add_crop(crop: CropCreate, current_user: dict = Depends(require_farmer)):
                 crop.main_photo,
                 crop.latitude,
                 crop.longitude,
-                crop.location_address,
+                approx_addr,
+                crop.pickup_door_no.strip() if crop.pickup_door_no else None,
+                crop.pickup_street.strip() if crop.pickup_street else None,
+                crop.pickup_village.strip() if crop.pickup_village else None,
+                crop.pickup_taluk.strip() if crop.pickup_taluk else None,
+                crop.pickup_pincode.strip() if crop.pickup_pincode else None,
+                crop.pickup_landmark.strip() if crop.pickup_landmark else None,
+                crop.pickup_instructions.strip() if crop.pickup_instructions else None,
+                crop.location_source or ("gps" if crop.latitude is not None else "manual"),
                 district,
                 state,
                 grade,
                 score,
                 json.dumps(quality),
-                "GPS Verified" if crop.latitude else "Self Reported",
+                harvest_dt,
+                avail_until_dt,
+                crop.notes.strip() if crop.notes else None,
+                "GPS Verified" if crop.latitude is not None else "Self Reported",
                 captured_dt
             )
         )
         crop_id = cur.lastrowid
 
+        grade_note = f" தரம்: {grade}." if grade else ""
         add_notification(
             cur,
             user_id,
             f"விளைபொருள் பதிவிடப்பட்டது: {crop.crop_name}",
-            f"{crop.crop_name} ({crop.quantity} {crop.unit}) ₹{crop.price}/{crop.unit} விலைக்கு வெற்றிகரமாகச் சேர்க்கப்பட்டது. தரம்: {grade}.",
+            f"{crop.crop_name} ({crop.quantity} {crop.unit}) ₹{crop.price}/{crop.unit} விலைக்கு வெற்றிகரமாகச் சேர்க்கப்பட்டது.{grade_note}",
             "crop"
         )
 
@@ -1152,6 +1465,35 @@ def add_crop(crop: CropCreate, current_user: dict = Depends(require_farmer)):
         if conn and conn.is_connected(): conn.close()
 
 
+def _compute_crop_lifecycle_status(row: dict) -> str:
+    qty = float(row.get("quantity") or 0)
+    avail = float(row.get("availableQuantity") or 0)
+    raw_status = (row.get("status") or "").strip()
+    avail_until = row.get("availableUntil")
+
+    if raw_status in ("Sold Out", "Sold") or avail <= 0:
+        return "Sold"
+
+    if avail_until:
+        try:
+            expiry_date = avail_until if isinstance(avail_until, datetime) else datetime.fromisoformat(str(avail_until)[:10])
+            days_left = (expiry_date.date() - datetime.now().date()).days
+            if days_left < 0:
+                return "Expired"
+            if days_left <= 2:
+                return "Needs Attention"
+        except Exception:
+            pass
+
+    if raw_status == "Expired":
+        return "Expired"
+    if raw_status == "Needs Attention":
+        return "Needs Attention"
+    if avail < qty and avail > 0:
+        return "Partially Sold"
+    return "Active"
+
+
 @app.get("/crops/my")
 def get_my_crops(current_user: dict = Depends(require_farmer)):
     conn = None
@@ -1165,6 +1507,7 @@ def get_my_crops(current_user: dict = Depends(require_farmer)):
             SELECT
                 crop_id AS id,
                 crop_name AS cropName,
+                crop_category AS cropCategory,
                 variety,
                 quantity,
                 available_quantity AS availableQuantity,
@@ -1177,6 +1520,9 @@ def get_my_crops(current_user: dict = Depends(require_farmer)):
                 district,
                 quality_grade AS qualityGrade,
                 quality_score AS qualityScore,
+                harvest_date AS harvestDate,
+                available_until AS availableUntil,
+                notes,
                 verification_status AS verificationStatus,
                 status,
                 captured_at AS capturedAt,
@@ -1189,7 +1535,6 @@ def get_my_crops(current_user: dict = Depends(require_farmer)):
         )
         crops = cur.fetchall()
 
-        # Format location object for frontend compatibility
         formatted = []
         for c in crops:
             loc = None
@@ -1199,12 +1544,20 @@ def get_my_crops(current_user: dict = Depends(require_farmer)):
                     "longitude": float(c["longitude"]),
                     "accuracy": 10
                 }
+            qty = float(c["quantity"])
+            avail = float(c["availableQuantity"])
+            sold_qty = max(0.0, round(qty - avail, 2))
+            lifecycle = _compute_crop_lifecycle_status(c)
             formatted.append({
                 **c,
-                "quantity": float(c["quantity"]),
-                "availableQuantity": float(c["availableQuantity"]),
+                "quantity": qty,
+                "availableQuantity": avail,
+                "soldQuantity": sold_qty,
+                "lifecycleStatus": lifecycle,
                 "price": float(c["price"]),
                 "location": loc,
+                "harvestDate": str(c["harvestDate"])[:10] if c.get("harvestDate") else None,
+                "availableUntil": str(c["availableUntil"])[:10] if c.get("availableUntil") else None,
                 "capturedAt": c["capturedAt"].isoformat() if c["capturedAt"] else None,
                 "createdAt": c["createdAt"].isoformat() if c["createdAt"] else None
             })
@@ -1217,9 +1570,14 @@ def get_my_crops(current_user: dict = Depends(require_farmer)):
 
 class CropUpdate(BaseModel):
     crop_name: str | None = None
+    crop_category: str | None = None
     variety: str | None = None
     quantity: float | None = None
+    available_quantity: float | None = None
     price: float | None = None
+    harvest_date: str | None = None
+    available_until: str | None = None
+    notes: str | None = None
     status: str | None = None
 
 
@@ -1229,24 +1587,55 @@ def update_crop(crop_id: int, update: CropUpdate, current_user: dict = Depends(r
     cur = None
     try:
         conn = get_db_connection()
-        cur = conn.cursor()
+        cur = conn.cursor(dictionary=True)
+
+        cur.execute("SELECT quantity, available_quantity FROM crops WHERE crop_id = %s AND farmer_id = %s", (crop_id, current_user["user_id"]))
+        existing = cur.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Crop not found or permission denied.")
 
         updates = []
         params = []
         if update.crop_name is not None:
             updates.append("crop_name = %s")
             params.append(update.crop_name.strip())
+        if update.crop_category is not None:
+            updates.append("crop_category = %s")
+            params.append(update.crop_category.strip() or None)
         if update.variety is not None:
             updates.append("variety = %s")
             params.append(update.variety.strip())
-        if update.quantity is not None:
+        if update.available_quantity is not None and update.quantity is None:
+            new_avail = max(0.0, float(update.available_quantity))
+            updates.append("available_quantity = %s")
+            params.append(new_avail)
+            if new_avail > float(existing["quantity"]):
+                updates.append("quantity = %s")
+                params.append(new_avail)
+            if new_avail <= 0:
+                updates.append("status = 'Sold Out'")
+            elif update.status is None:
+                updates.append("status = 'Available'")
+        elif update.quantity is not None:
+            new_q = max(0.0, float(update.quantity))
+            sold = max(0.0, float(existing["quantity"]) - float(existing["available_quantity"]))
+            new_avail = max(0.0, round(new_q - sold, 2)) if update.available_quantity is None else max(0.0, float(update.available_quantity))
             updates.append("quantity = %s")
             updates.append("available_quantity = %s")
-            params.append(update.quantity)
-            params.append(update.quantity)
+            params.append(new_q)
+            params.append(new_avail)
         if update.price is not None:
             updates.append("price = %s")
             params.append(update.price)
+        if update.harvest_date is not None:
+            updates.append("harvest_date = %s")
+            params.append(update.harvest_date[:10] if update.harvest_date else None)
+        if update.available_until is not None:
+            updates.append("available_until = %s")
+            params.append(update.available_until[:10] if update.available_until else None)
+        if update.notes is not None:
+            updates.append("notes = %s")
+            params.append(update.notes.strip() or None)
         if update.status is not None:
             updates.append("status = %s")
             params.append(update.status)
@@ -1259,9 +1648,6 @@ def update_crop(crop_id: int, update: CropUpdate, current_user: dict = Depends(r
             f"UPDATE crops SET {', '.join(updates)} WHERE crop_id = %s AND farmer_id = %s",
             tuple(params)
         )
-
-        if cur.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Crop not found or permission denied.")
 
         conn.commit()
         return {"message": "Crop updated successfully!"}
@@ -1294,8 +1680,10 @@ def browse_crops(
     search: str = "",
     district: str = "",
     quality: str = "",
+    category: str = "",
     min_price: float = 0.0,
-    max_price: float = 100000.0
+    max_price: float = 100000.0,
+    min_quantity: float = 0.0
 ):
     conn = None
     cur = None
@@ -1308,47 +1696,62 @@ def browse_crops(
                 c.crop_id AS id,
                 c.farmer_id AS farmerId,
                 u.full_name AS farmerName,
-                u.phone AS farmerPhone,
+                u.profile_photo AS farmerPhoto,
                 fp.farm_name AS farmName,
                 fp.village,
+                fp.taluk,
+                fp.state,
+                fp.farming_type AS farmingType,
+                fp.main_crops AS mainCrops,
                 c.crop_name AS cropName,
+                c.crop_category AS cropCategory,
                 c.variety,
                 c.quantity,
                 c.available_quantity AS availableQuantity,
                 c.price,
                 c.unit,
                 c.main_photo AS mainPhoto,
-                c.latitude,
-                c.longitude,
-                c.location_address AS locationAddress,
                 COALESCE(c.district, fp.district) AS district,
                 c.quality_grade AS qualityGrade,
                 c.quality_score AS qualityScore,
+                c.harvest_date AS harvestDate,
+                c.available_until AS availableUntil,
+                c.notes,
                 c.verification_status AS verificationStatus,
                 c.status,
                 c.created_at AS createdAt
             FROM crops c
             JOIN users u ON c.farmer_id = u.user_id
             LEFT JOIN farmer_profiles fp ON u.user_id = fp.user_id
-            WHERE c.status = 'Available'
+            WHERE c.status IN ('Available', 'Active', 'Partially Sold', 'Needs Attention')
               AND c.available_quantity > 0
               AND c.price >= %s AND c.price <= %s
         """
         params = [min_price, max_price]
 
         if search.strip():
-            query += " AND (c.crop_name LIKE %s OR c.variety LIKE %s)"
+            query += " AND (c.crop_name LIKE %s OR c.variety LIKE %s OR c.crop_category LIKE %s)"
+            params.append(f"%{search.strip()}%")
             params.append(f"%{search.strip()}%")
             params.append(f"%{search.strip()}%")
 
         if district.strip():
-            query += " AND (c.district LIKE %s OR fp.district LIKE %s)"
+            query += " AND (c.district LIKE %s OR fp.district LIKE %s OR fp.village LIKE %s)"
+            params.append(f"%{district.strip()}%")
             params.append(f"%{district.strip()}%")
             params.append(f"%{district.strip()}%")
 
         if quality.strip():
             query += " AND c.quality_grade = %s"
             params.append(quality.strip())
+
+        if category.strip():
+            query += " AND c.crop_category LIKE %s"
+            params.append(f"%{category.strip()}%")
+
+        if min_quantity and float(min_quantity) > 0:
+            query += " AND c.available_quantity >= %s"
+            params.append(float(min_quantity))
 
         query += " ORDER BY c.crop_id DESC"
 
@@ -1357,19 +1760,16 @@ def browse_crops(
 
         formatted = []
         for r in rows:
-            loc = None
-            if r["latitude"] is not None and r["longitude"] is not None:
-                loc = {
-                    "latitude": float(r["latitude"]),
-                    "longitude": float(r["longitude"]),
-                    "accuracy": 10
-                }
+            approx_loc = ", ".join(p for p in [r.get("village"), r.get("taluk"), r.get("district")] if p) or "Tamil Nadu"
             formatted.append({
                 **r,
+                "locationAddress": approx_loc,
                 "quantity": float(r["quantity"]),
                 "availableQuantity": float(r["availableQuantity"]),
+                "soldQuantity": max(0.0, round(float(r["quantity"]) - float(r["availableQuantity"]), 2)),
                 "price": float(r["price"]),
-                "location": loc,
+                "harvestDate": str(r["harvestDate"])[:10] if r.get("harvestDate") else None,
+                "availableUntil": str(r["availableUntil"])[:10] if r.get("availableUntil") else None,
                 "createdAt": r["createdAt"].isoformat() if r["createdAt"] else None
             })
 
@@ -1389,8 +1789,9 @@ def get_farmer_profile_view(farmer_id: int):
 
         cur.execute(
             """
-            SELECT u.user_id, u.full_name, u.email, u.phone,
-                   fp.farm_name, fp.village, fp.district, fp.state, fp.land_area, fp.land_unit
+            SELECT u.user_id, u.full_name, u.profile_photo, u.is_phone_verified,
+                   fp.farm_name, fp.village, fp.taluk, fp.district, fp.state, fp.land_area, fp.land_unit,
+                   fp.main_crops, fp.farming_type
             FROM users u
             LEFT JOIN farmer_profiles fp ON u.user_id = fp.user_id
             WHERE u.user_id = %s AND u.role = 'farmer'
@@ -1403,9 +1804,10 @@ def get_farmer_profile_view(farmer_id: int):
 
         cur.execute(
             """
-            SELECT crop_id AS id, crop_name AS cropName, variety, available_quantity AS quantity, price, unit, main_photo AS mainPhoto, quality_grade AS qualityGrade
+            SELECT crop_id AS id, crop_name AS cropName, crop_category AS cropCategory,
+                   variety, available_quantity AS quantity, price, unit, main_photo AS mainPhoto, quality_grade AS qualityGrade
             FROM crops
-            WHERE farmer_id = %s AND status = 'Available'
+            WHERE farmer_id = %s AND status IN ('Available', 'Active', 'Partially Sold') AND available_quantity > 0
             """,
             (farmer_id,)
         )
@@ -1427,6 +1829,9 @@ class RequirementCreate(BaseModel):
     variety: str | None = None
     quantity: float = Field(gt=0)
     expected_price: float = Field(gt=0)
+    expected_price_max: float | None = None
+    required_date: str | None = None
+    delivery_preference: str | None = "Pickup or Delivery"
     location: str = Field(min_length=2, max_length=150)
     district: str | None = None
     notes: str | None = None
@@ -1441,10 +1846,21 @@ def post_requirement(req: RequirementCreate, current_user: dict = Depends(requir
         cur = conn.cursor()
 
         district = req.district or req.location
+        req_date = None
+        if req.required_date:
+            try:
+                req_date = datetime.fromisoformat(req.required_date[:10]).date()
+            except Exception:
+                req_date = None
+
         cur.execute(
             """
-            INSERT INTO requirements (buyer_id, crop_name, variety, quantity, expected_price, location, district, notes)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO requirements (
+                buyer_id, crop_name, variety, quantity, expected_price,
+                expected_price_max, required_date, delivery_preference,
+                location, district, notes
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 current_user["user_id"],
@@ -1452,6 +1868,9 @@ def post_requirement(req: RequirementCreate, current_user: dict = Depends(requir
                 req.variety.strip() if req.variety else None,
                 req.quantity,
                 req.expected_price,
+                req.expected_price_max,
+                req_date,
+                req.delivery_preference or "Pickup or Delivery",
                 req.location.strip(),
                 district.strip() if district else None,
                 req.notes
@@ -1490,6 +1909,9 @@ def get_my_requirements(current_user: dict = Depends(require_buyer)):
                 r.variety,
                 r.quantity,
                 r.expected_price AS expectedPrice,
+                r.expected_price_max AS expectedPriceMax,
+                r.required_date AS requiredDate,
+                r.delivery_preference AS deliveryPreference,
                 r.location,
                 r.district,
                 r.status,
@@ -1512,6 +1934,8 @@ def get_my_requirements(current_user: dict = Depends(require_buyer)):
                 **r,
                 "quantity": float(r["quantity"]),
                 "expectedPrice": float(r["expectedPrice"]),
+                "expectedPriceMax": float(r["expectedPriceMax"]) if r.get("expectedPriceMax") is not None else None,
+                "requiredDate": str(r["requiredDate"])[:10] if r.get("requiredDate") else None,
                 "createdAt": r["createdAt"].isoformat() if r["createdAt"] else None
             })
 
@@ -1559,6 +1983,9 @@ def browse_requirements(
                 r.variety,
                 r.quantity,
                 r.expected_price AS price,
+                r.expected_price_max AS priceMax,
+                r.required_date AS requiredDate,
+                r.delivery_preference AS deliveryPreference,
                 r.location,
                 COALESCE(r.district, bp.district, 'Tamil Nadu') AS district,
                 r.status,
@@ -1602,6 +2029,8 @@ def browse_requirements(
                 **r,
                 "quantity": float(r["quantity"]),
                 "price": float(r["price"]),
+                "priceMax": float(r["priceMax"]) if r.get("priceMax") is not None else None,
+                "requiredDate": str(r["requiredDate"])[:10] if r.get("requiredDate") else None,
                 "businessName": r["businessName"] or r["buyerName"],
                 "buyerType": r["buyerType"] or "Wholesaler",
                 "createdAt": r["createdAt"].isoformat() if r["createdAt"] else None
@@ -1728,10 +2157,15 @@ def get_farmer_offers(current_user: dict = Depends(require_farmer)):
                 o.requirement_id AS requirementId,
                 o.crop_id AS cropId,
                 o.buyer_id AS buyerId,
+                o.sender_role AS senderRole,
                 u.full_name AS buyer,
                 bp.business_name AS businessName,
+                bp.buyer_type AS buyerType,
                 bp.district AS buyerDistrict,
                 COALESCE(c.crop_name, r.crop_name, 'Produce') AS crop,
+                c.available_quantity AS cropAvailableQuantity,
+                r.required_date AS requiredDate,
+                r.delivery_preference AS deliveryPreference,
                 o.quantity,
                 o.offered_price AS price,
                 o.transport_cost AS transport,
@@ -1764,6 +2198,8 @@ def get_farmer_offers(current_user: dict = Depends(require_farmer)):
                 "other": float(o["other"]),
                 "gross": float(o["gross"]),
                 "net": float(o["net"]),
+                "cropAvailableQuantity": float(o["cropAvailableQuantity"]) if o.get("cropAvailableQuantity") is not None else None,
+                "requiredDate": str(o["requiredDate"])[:10] if o.get("requiredDate") else None,
                 "createdAt": o["createdAt"].isoformat() if o["createdAt"] else None
             })
 
@@ -1786,8 +2222,10 @@ def get_buyer_offers(current_user: dict = Depends(require_buyer)):
             """
             SELECT
                 o.offer_id AS id,
+                o.requirement_id AS requirementId,
                 o.crop_id AS cropId,
                 o.farmer_id AS farmerId,
+                o.sender_role AS senderRole,
                 u.full_name AS farmerName,
                 fp.farm_name AS farmName,
                 fp.district AS farmerDistrict,
@@ -1835,6 +2273,8 @@ def get_buyer_offers(current_user: dict = Depends(require_buyer)):
 
 class OfferStatusUpdate(BaseModel):
     status: str # Accepted, Rejected, Countered
+    counter_price: float | None = None
+    counter_message: str | None = None
 
 
 @app.patch("/offers/{offer_id}/status")
@@ -1865,8 +2305,37 @@ def update_offer_status(offer_id: int, body: OfferStatusUpdate, current_user: di
         if not offer:
             raise HTTPException(status_code=404, detail="Offer not found.")
 
-        new_status = body.status
-        cur.execute("UPDATE offers SET status = %s WHERE offer_id = %s", (new_status, offer_id))
+        new_status = body.status.strip()
+        if new_status not in ("Accepted", "Rejected", "Countered"):
+            raise HTTPException(status_code=400, detail="Invalid offer status. Allowed: Accepted, Rejected, Countered.")
+
+        if offer["status"] in ("Accepted", "Rejected"):
+            raise HTTPException(status_code=400, detail=f"Offer is already {offer['status']}.")
+
+        if new_status == "Countered":
+            new_price = float(body.counter_price) if body.counter_price and body.counter_price > 0 else float(offer["offered_price"])
+            qty = float(offer["quantity"])
+            gross = round(qty * new_price, 2)
+            net = round(gross - float(offer["transport_cost"]) - float(offer["other_cost"]), 2)
+            cur.execute(
+                """
+                UPDATE offers
+                SET status = 'Countered', offered_price = %s, gross_amount = %s, net_amount = %s,
+                    message = COALESCE(%s, message), sender_role = %s
+                WHERE offer_id = %s
+                """,
+                (new_price, gross, net, body.counter_message, current_user["role"], offer_id)
+            )
+            other_party = offer["buyer_id"] if user_id == offer["farmer_id"] else offer["farmer_id"]
+            add_notification(
+                cur,
+                other_party,
+                "புதிய எதிர் விலை சலுகை / Counter Offer Received",
+                f"விலை ₹{new_price}/kg என மாற்றி எதிர் சலுகை அனுப்பப்பட்டுள்ளது.",
+                "offer"
+            )
+        else:
+            cur.execute("UPDATE offers SET status = %s WHERE offer_id = %s", (new_status, offer_id))
 
         # If Accepted, automatically create an Order in `orders` table!
         order_number = None
@@ -1945,12 +2414,18 @@ def update_offer_status(offer_id: int, body: OfferStatusUpdate, current_user: di
 
 
 @app.get("/farmer/recommended-buyers")
-def get_recommended_buyers(current_user: dict = Depends(require_farmer)):
+def get_recommended_buyers(
+    crop_id: int | None = None,
+    crop: str | None = None,
+    radius_km: float = 50.0,
+    current_user: dict = Depends(require_farmer)
+):
     """
-    Intelligent Recommended Buyers Engine.
-    Matches the farmer's crops with active buyer requirements,
-    calculates real road distance & transport costs between districts,
-    and ranks buyers by Estimated Net Selling Return.
+    Location-Based Buyer Matching Engine.
+    Matches the farmer's selected crop with active buyer requirements using
+    crop match, quantity fit, GPS coordinates (when available) or district proximity,
+    expanding radius automatically when nearby matches are insufficient.
+    Does not invent transportation charges.
     """
     conn = None
     cur = None
@@ -1960,16 +2435,41 @@ def get_recommended_buyers(current_user: dict = Depends(require_farmer)):
 
         user_id = current_user["user_id"]
 
-        # Get farmer profile & listed crops
-        cur.execute("SELECT district, state FROM farmer_profiles WHERE user_id = %s", (user_id,))
+        cur.execute("SELECT district, state, latitude, longitude FROM farmer_profiles WHERE user_id = %s", (user_id,))
         farmer_prof = cur.fetchone() or {"district": "Vellore"}
         farmer_district = farmer_prof.get("district") or "Vellore"
+        farmer_lat = farmer_prof.get("latitude")
+        farmer_lon = farmer_prof.get("longitude")
 
-        cur.execute("SELECT crop_name, quantity, price FROM crops WHERE farmer_id = %s AND status = 'Available'", (user_id,))
+        selected_crop_row = None
+        if crop_id is not None:
+            cur.execute(
+                "SELECT crop_id, crop_name, available_quantity AS quantity, price, district, latitude, longitude FROM crops WHERE crop_id = %s AND farmer_id = %s",
+                (crop_id, user_id)
+            )
+            selected_crop_row = cur.fetchone()
+            if selected_crop_row:
+                if selected_crop_row.get("district"):
+                    farmer_district = selected_crop_row["district"]
+                if selected_crop_row.get("latitude") is not None and selected_crop_row.get("longitude") is not None:
+                    farmer_lat = selected_crop_row["latitude"]
+                    farmer_lon = selected_crop_row["longitude"]
+
+        cur.execute(
+            "SELECT crop_id, crop_name, available_quantity AS quantity, price FROM crops WHERE farmer_id = %s AND status IN ('Available', 'Active', 'Partially Sold', 'Needs Attention') AND available_quantity > 0",
+            (user_id,)
+        )
         farmer_crops = cur.fetchall()
         farmer_crop_names = [c["crop_name"].lower().strip() for c in farmer_crops]
 
-        # Fetch active buyer requirements
+        target_crop_name = None
+        target_qty = None
+        if selected_crop_row:
+            target_crop_name = selected_crop_row["crop_name"].lower().strip()
+            target_qty = float(selected_crop_row["quantity"])
+        elif crop and crop.strip():
+            target_crop_name = crop.lower().strip()
+
         cur.execute(
             """
             SELECT
@@ -1977,11 +2477,18 @@ def get_recommended_buyers(current_user: dict = Depends(require_farmer)):
                 r.buyer_id AS buyerId,
                 u.full_name AS buyerName,
                 bp.business_name AS businessName,
+                bp.buyer_type AS buyerType,
+                bp.latitude AS buyerLat,
+                bp.longitude AS buyerLon,
                 COALESCE(r.district, bp.district, 'Tamil Nadu') AS buyerDistrict,
                 r.crop_name AS crop,
                 r.quantity,
                 r.expected_price AS price,
-                r.location
+                r.expected_price_max AS priceMax,
+                r.required_date AS requiredDate,
+                r.delivery_preference AS deliveryPreference,
+                r.location,
+                r.notes
             FROM requirements r
             JOIN users u ON r.buyer_id = u.user_id
             LEFT JOIN buyer_profiles bp ON u.user_id = bp.user_id
@@ -1990,81 +2497,78 @@ def get_recommended_buyers(current_user: dict = Depends(require_farmer)):
         )
         reqs = cur.fetchall()
 
-        results = []
+        all_matches = []
         for r in reqs:
+            req_crop_lower = r["crop"].lower().strip()
+            if target_crop_name:
+                crop_match = (target_crop_name in req_crop_lower) or (req_crop_lower in target_crop_name)
+            else:
+                crop_match = any(c_name in req_crop_lower or req_crop_lower in c_name for c_name in farmer_crop_names)
+
+            if not crop_match:
+                continue
+
             b_district = r["buyerDistrict"] or "Vellore"
-            distance_km = estimate_district_distance(farmer_district, b_district)
-            quantity = float(r["quantity"])
+            if farmer_lat is not None and farmer_lon is not None and r.get("buyerLat") is not None and r.get("buyerLon") is not None:
+                distance_km = calculate_haversine_distance(float(farmer_lat), float(farmer_lon), float(r["buyerLat"]), float(r["buyerLon"]))
+                distance_source = "gps"
+            else:
+                distance_km = estimate_district_distance(farmer_district, b_district)
+                distance_source = "district"
+
+            req_quantity = float(r["quantity"])
+            calc_quantity = min(req_quantity, target_qty) if target_qty and target_qty > 0 else req_quantity
             price = float(r["price"])
+            gross = round(calc_quantity * price, 2)
 
-            transport = estimate_transport_cost(distance_km, quantity)
-            other_expense = round(quantity * 0.4, 0) # packing/handling ~₹0.40/kg
-            gross = round(quantity * price, 2)
-            net_return = round(gross - transport - other_expense, 2)
+            reason_ta = (
+                "பயிர் பொருத்தம் மற்றும் அருகிலுள்ள வாங்குபவர்"
+                if distance_km <= radius_km
+                else "உங்கள் பயிருக்குப் பொருந்தும் வாங்குபவர் (விரிவுபடுத்தப்பட்ட தேடல்)"
+            )
+            reason_en = (
+                "Nearby buyer matching your crop and quantity"
+                if distance_km <= radius_km
+                else "Matching buyer found in expanded search radius"
+            )
 
-            # Match priority
-            crop_match = any(c_name in r["crop"].lower() or r["crop"].lower() in c_name for c_name in farmer_crop_names)
-
-            reason_ta = "குறைந்த போக்குவரத்து செலவு மற்றும் சிறந்த நிகர வருவாய்" if distance_km < 30 else "அதிக கொள்முதல் தேவை கொண்ட நம்பகமான வாங்குபவர்"
-            reason_en = "Lower transport expense and higher net return" if distance_km < 30 else "High demand bulk buyer with reliable payment history"
-
-            results.append({
+            all_matches.append({
                 "id": r["id"],
                 "buyerId": r["buyerId"],
                 "name": r["businessName"] or r["buyerName"],
+                "buyerType": r["buyerType"] or "Wholesale Buyer",
                 "location": b_district,
-                "distance": int(distance_km),
+                "distance": int(round(distance_km)),
+                "distanceSource": distance_source,
+                "withinRadius": distance_km <= radius_km,
+                "searchRadiusKm": int(radius_km),
                 "crop": r["crop"],
-                "quantity": int(quantity),
+                "quantity": int(req_quantity),
+                "matchedQuantity": int(calc_quantity),
                 "price": price,
-                "transport": int(transport),
-                "other": int(other_expense),
-                "netReturn": net_return,
-                "cropMatch": crop_match,
+                "priceMax": float(r["priceMax"]) if r.get("priceMax") is not None else None,
+                "requiredDate": str(r["requiredDate"])[:10] if r.get("requiredDate") else None,
+                "deliveryPreference": r.get("deliveryPreference") or "Pickup or Delivery",
+                "notes": r.get("notes") or "",
+                "grossAmount": gross,
+                "transport": 0,
+                "other": 0,
+                "netReturn": gross,
+                "cropMatch": True,
+                "isIndicative": True,
                 "reason_ta": reason_ta,
                 "reason_en": reason_en
             })
 
-        # Sort by Net Return
-        results.sort(key=lambda x: (x["cropMatch"], x["netReturn"]), reverse=True)
+        # Configurable radius with automatic expansion if zero matches within initial radius
+        within = [m for m in all_matches if m["distance"] <= radius_km]
+        if within:
+            results = within
+        else:
+            expanded = [m for m in all_matches if m["distance"] <= max(150.0, radius_km * 3)]
+            results = expanded if expanded else all_matches
 
-        # Fallback if no buyer requirements registered yet
-        if not results:
-            results = [
-                {
-                    "id": 101,
-                    "buyerId": 2,
-                    "name": "Fresh Market Traders",
-                    "location": "Vellore",
-                    "distance": 8,
-                    "crop": farmer_crops[0]["crop_name"] if farmer_crops else "Tomato",
-                    "quantity": int(farmer_crops[0]["quantity"]) if farmer_crops else 500,
-                    "price": float(farmer_crops[0]["price"]) if farmer_crops else 32.0,
-                    "transport": 350,
-                    "other": 200,
-                    "netReturn": 15450,
-                    "cropMatch": True,
-                    "reason_ta": "குறைந்த போக்குவரத்து செலவு மற்றும் அதிக வருவாய்",
-                    "reason_en": "Lower transport expense and higher net return"
-                },
-                {
-                    "id": 102,
-                    "buyerId": 4,
-                    "name": "Green Foods Agro",
-                    "location": "Gudiyatham",
-                    "distance": 22,
-                    "crop": farmer_crops[0]["crop_name"] if farmer_crops else "Tomato",
-                    "quantity": int(farmer_crops[0]["quantity"]) if farmer_crops else 500,
-                    "price": 31.0,
-                    "transport": 700,
-                    "other": 250,
-                    "netReturn": 14550,
-                    "cropMatch": True,
-                    "reason_ta": "உங்கள் விளைபொருளை மொத்தமாக வாங்க ஆர்வம்",
-                    "reason_en": "Interested in bulk direct farm procurement"
-                }
-            ]
-
+        results.sort(key=lambda x: (x["distance"], -x["price"]))
         return results
     finally:
         if cur: cur.close()
@@ -2118,7 +2622,7 @@ def place_order(order: OrderCreate, current_user: dict = Depends(require_buyer))
                 quantity, unit_price, total_amount, transport_cost,
                 net_farmer_amount, delivery_address, delivery_district, status
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Accepted')
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'New Request')
             """,
             (
                 order_number,
@@ -2161,9 +2665,10 @@ def place_order(order: OrderCreate, current_user: dict = Depends(require_buyer))
         conn.commit()
 
         return {
-            "message": "Order placed successfully!",
+            "message": "Order request placed successfully!",
             "order_id": order_id,
             "order_number": order_number,
+            "status": "New Request",
             "total_amount": total_amount
         }
     except Error as e:
@@ -2278,18 +2783,20 @@ def get_buyer_orders(current_user: dict = Depends(require_buyer)):
 
         formatted = []
         for o in orders:
+            st_lower = (o["status"] or "").strip().lower()
+            is_confirmed_tx = st_lower in ("accepted", "preparing", "processing", "ready for pickup", "dispatched", "in-transit", "delivered", "completed")
             formatted.append({
                 **o,
                 "seller": o["farmName"] or o["seller"],
-                "farmAddress": o.get("farmAddress") or o["location"] or "Tamil Nadu",
-                "farmInstructions": o.get("farmInstructions") or "",
+                "farmAddress": (o.get("farmAddress") or o["location"] or "Tamil Nadu") if is_confirmed_tx else (o["location"] or "Tamil Nadu"),
+                "farmInstructions": (o.get("farmInstructions") or "") if is_confirmed_tx else "",
                 "deliveryAddress": o["deliveryAddress"],
-                "sellerPhone": o.get("sellerPhone") or "",
+                "sellerPhone": (o.get("sellerPhone") or "") if is_confirmed_tx else "",
                 "quantity": f"{float(o['quantity']):g} kg",
                 "price": f"₹{float(o['price']):g}/kg",
                 "total": f"₹{float(o['total']):,.0f}",
                 "location": o["location"] or "Tamil Nadu",
-                "status": o["status"].lower(),
+                "status": st_lower,
                 "paymentStatus": o.get("paymentStatus") or "Pending",
                 "createdAt": o["createdAt"].isoformat() if o["createdAt"] else None
             })
@@ -2301,8 +2808,36 @@ def get_buyer_orders(current_user: dict = Depends(require_buyer)):
 
 
 class OrderStatusUpdate(BaseModel):
-    status: str | None = None # Accepted, Processing, Preparing, In-Transit, Delivered, Completed, Cancelled
-    payment_status: str | None = None # Pending, Completed, Disputed
+    status: str | None = None
+    payment_status: str | None = None
+
+
+_CANONICAL_ORDER_STATUSES = {
+    "new request": "New Request",
+    "new_request": "New Request",
+    "accepted": "Accepted",
+    "processing": "Preparing",
+    "preparing": "Preparing",
+    "ready for pickup": "Ready for Pickup",
+    "ready_for_pickup": "Ready for Pickup",
+    "in-transit": "Dispatched",
+    "dispatched": "Dispatched",
+    "delivered": "Completed",
+    "completed": "Completed",
+    "cancelled": "Cancelled",
+    "disputed": "Disputed",
+}
+
+_ALLOWED_ORDER_TRANSITIONS = {
+    "New Request": {"Accepted", "Cancelled", "Disputed"},
+    "Accepted": {"Preparing", "Ready for Pickup", "Cancelled", "Disputed"},
+    "Preparing": {"Ready for Pickup", "Dispatched", "Cancelled", "Disputed"},
+    "Ready for Pickup": {"Dispatched", "Completed", "Cancelled", "Disputed"},
+    "Dispatched": {"Completed", "Disputed"},
+    "Completed": {"Disputed"},
+    "Cancelled": set(),
+    "Disputed": {"Accepted", "Preparing", "Completed", "Cancelled"},
+}
 
 
 @app.patch("/orders/{order_id}/status")
@@ -2311,23 +2846,53 @@ def update_order_status(order_id: int, body: OrderStatusUpdate, current_user: di
     cur = None
     try:
         conn = get_db_connection()
+        conn.start_transaction()
         cur = conn.cursor(dictionary=True)
 
         user_id = current_user["user_id"]
-        cur.execute("SELECT * FROM orders WHERE order_id = %s AND (farmer_id = %s OR buyer_id = %s)", (order_id, user_id, user_id))
+        cur.execute("SELECT * FROM orders WHERE order_id = %s AND (farmer_id = %s OR buyer_id = %s) FOR UPDATE", (order_id, user_id, user_id))
         order = cur.fetchone()
         if not order:
             raise HTTPException(status_code=404, detail="Order not found.")
 
         order_updates = []
         order_params = []
-        new_status = order["status"]
+        current_norm = _CANONICAL_ORDER_STATUSES.get((order["status"] or "").strip().lower(), order["status"])
+        new_status = current_norm
         new_payment = order["payment_status"]
 
         if body.status and body.status.strip():
-            new_status = body.status.strip()
-            order_updates.append("status = %s")
-            order_params.append(new_status)
+            requested_norm = _CANONICAL_ORDER_STATUSES.get(body.status.strip().lower())
+            if not requested_norm:
+                raise HTTPException(status_code=400, detail=f"Unsupported order status: {body.status}")
+
+            if requested_norm != current_norm:
+                allowed = _ALLOWED_ORDER_TRANSITIONS.get(current_norm, set())
+                if requested_norm not in allowed:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Cannot change order status from '{current_norm}' to '{requested_norm}'."
+                    )
+                new_status = requested_norm
+                order_updates.append("status = %s")
+                order_params.append(new_status)
+
+                if new_status == "Completed" and not body.payment_status:
+                    new_payment = "Completed"
+                    order_updates.append("payment_status = %s")
+                    order_params.append(new_payment)
+
+                # Restore crop quantity if cancelled
+                if new_status == "Cancelled" and order.get("crop_id"):
+                    cur.execute(
+                        """
+                        UPDATE crops
+                        SET available_quantity = LEAST(quantity, available_quantity + %s),
+                            status = 'Available'
+                        WHERE crop_id = %s
+                        """,
+                        (order["quantity"], order["crop_id"])
+                    )
 
         if body.payment_status and body.payment_status.strip():
             new_payment = body.payment_status.strip()
@@ -2350,10 +2915,13 @@ def update_order_status(order_id: int, body: OrderStatusUpdate, current_user: di
 
         conn.commit()
         return {
-            "message": f"Order updated successfully!",
+            "message": "Order updated successfully!",
             "status": new_status,
             "payment_status": new_payment
         }
+    except Error as e:
+        if conn: conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to update order status: {str(e)}")
     finally:
         if cur: cur.close()
         if conn and conn.is_connected(): conn.close()
@@ -2446,41 +3014,233 @@ def get_price_forecast_endpoint(crop: str = ""):
     }
 
 
+@app.get("/farmer/unsold-recovery")
+def get_farmer_unsold_recovery(current_user: dict = Depends(require_farmer)):
+    """
+    Identifies farmer's expiring, expired, or slow-moving crops from MySQL,
+    pairs them with real active buyer requirements and verified mandi reference prices,
+    and returns non-destructive, consent-required recovery options.
+    """
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        user_id = current_user["user_id"]
+
+        cur.execute("SELECT district FROM farmer_profiles WHERE user_id = %s", (user_id,))
+        f_prof = cur.fetchone() or {}
+        f_district = f_prof.get("district") or "Vellore"
+
+        cur.execute(
+            """
+            SELECT crop_id, crop_name, quantity, available_quantity, price, unit,
+                   available_until, harvest_date, district, status, created_at
+            FROM crops
+            WHERE farmer_id = %s AND available_quantity > 0 AND status NOT IN ('Sold Out', 'Sold', 'Removed')
+            ORDER BY crop_id DESC
+            """,
+            (user_id,)
+        )
+        crops = cur.fetchall()
+
+        cur.execute(
+            """
+            SELECT r.requirement_id, r.buyer_id, r.crop_name, r.quantity, r.expected_price,
+                   COALESCE(r.district, bp.district, 'Tamil Nadu') AS district,
+                   bp.business_name, u.full_name, bp.buyer_type
+            FROM requirements r
+            JOIN users u ON r.buyer_id = u.user_id
+            LEFT JOIN buyer_profiles bp ON u.user_id = bp.user_id
+            WHERE r.status = 'Active'
+            """
+        )
+        reqs = cur.fetchall()
+
+        today = datetime.now().date()
+        at_risk = []
+        for c in crops:
+            avail_until = c.get("available_until")
+            days_left = None
+            is_risk = False
+            risk_reason_en = ""
+            risk_reason_ta = ""
+
+            if avail_until:
+                try:
+                    exp_d = avail_until if isinstance(avail_until, date) else datetime.fromisoformat(str(avail_until)[:10]).date()
+                    days_left = (exp_d - today).days
+                    if days_left < 0:
+                        is_risk = True
+                        risk_reason_en = f"Availability date passed {abs(days_left)} day(s) ago"
+                        risk_reason_ta = f"விற்பனை கடைசி தேதி {abs(days_left)} நாட்களுக்கு முன் முடிந்துவிட்டது"
+                    elif days_left <= 3:
+                        is_risk = True
+                        risk_reason_en = f"Expiring in {days_left} day(s)"
+                        risk_reason_ta = f"{days_left} நாட்களில் விற்பனை தேதி முடிவடைகிறது"
+                except Exception:
+                    pass
+
+            if not is_risk and c.get("created_at"):
+                try:
+                    age_days = (today - c["created_at"].date()).days
+                    if age_days >= 5:
+                        is_risk = True
+                        risk_reason_en = f"Listed {age_days} days ago with {float(c['available_quantity']):g} {c['unit']} remaining"
+                        risk_reason_ta = f"{age_days} நாட்களாக {float(c['available_quantity']):g} {c['unit']} இன்னும் விற்கப்படாமல் உள்ளது"
+                except Exception:
+                    pass
+
+            if not is_risk:
+                continue
+
+            crop_lower = c["crop_name"].lower().strip()
+            forecast = get_crop_forecast(crop_lower)
+            market_ref = forecast.get("current_price") if forecast.get("available") else None
+            current_price = float(c["price"])
+
+            # Find matching active buyer requirements for this crop
+            matched_buyers = []
+            for r in reqs:
+                r_crop = (r["crop_name"] or "").lower().strip()
+                if crop_lower in r_crop or r_crop in crop_lower:
+                    dist_km = estimate_district_distance(c.get("district") or f_district, r["district"])
+                    matched_buyers.append({
+                        "requirementId": r["requirement_id"],
+                        "buyerId": r["buyer_id"],
+                        "buyerName": r["business_name"] or r["full_name"],
+                        "buyerType": r["buyer_type"] or "Wholesale Buyer",
+                        "district": r["district"],
+                        "distanceKm": int(dist_km),
+                        "quantityRequested": float(r["quantity"]),
+                        "indicativePrice": float(r["expected_price"])
+                    })
+            matched_buyers.sort(key=lambda x: (-x["indicativePrice"], x["distanceKm"]))
+
+            # Conservative farmer-approved price suggestion based on real market reference or buyer bid (never applied without consent)
+            suggested_price = None
+            if market_ref and market_ref < current_price:
+                suggested_price = round(market_ref, 2)
+            elif current_price > 2:
+                suggested_price = round(current_price * 0.9, 2)
+
+            avail_qty_num = float(c["available_quantity"])
+            best_buyer = matched_buyers[0] if matched_buyers else None
+            ref_price_for_calc = suggested_price or current_price
+            est_transport = int(estimate_transport_cost(best_buyer["distanceKm"] if best_buyer else 15.0, avail_qty_num))
+            est_net_amount = max(0.0, round(avail_qty_num * ref_price_for_calc - est_transport, 2))
+
+            at_risk.append({
+                "cropId": c["crop_id"],
+                "cropName": c["crop_name"],
+                "availableQuantity": avail_qty_num,
+                "unit": c["unit"],
+                "currentPrice": current_price,
+                "availableUntil": str(avail_until)[:10] if avail_until else None,
+                "daysLeft": days_left,
+                "hasExpiryPassed": days_left is not None and days_left < 0,
+                "isApproachingExpiry": days_left is not None and 0 <= days_left <= 3,
+                "riskReasonEn": risk_reason_en,
+                "riskReasonTa": risk_reason_ta,
+                "marketReferencePrice": market_ref,
+                "suggestedPriceForReview": suggested_price,
+                "estimatedTransport": est_transport,
+                "expectedNetAmount": est_net_amount,
+                "matchingBuyers": matched_buyers[:3],
+                "requiresFarmerApproval": True
+            })
+
+        return {
+            "success": True,
+            "at_risk_crops": at_risk,
+            "requires_farmer_approval": True
+        }
+    finally:
+        if cur: cur.close()
+        if conn and conn.is_connected(): conn.close()
+
+
+class ApplyRecoveryRequest(BaseModel):
+    action: str # extend_date, update_price, convert_bulk_note, remove_listing
+    new_price: float | None = Field(default=None, gt=0)
+    new_available_until: str | None = None
+    notes: str | None = None
+
+
+@app.post("/crops/{crop_id}/apply-recovery")
+def apply_unsold_recovery(crop_id: int, body: ApplyRecoveryRequest, current_user: dict = Depends(require_farmer)):
+    """Explicit farmer-approved recovery action on a crop listing (never runs automatically)."""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        cur.execute("SELECT * FROM crops WHERE crop_id = %s AND farmer_id = %s", (crop_id, current_user["user_id"]))
+        crop = cur.fetchone()
+        if not crop:
+            raise HTTPException(status_code=404, detail="Crop listing not found.")
+
+        updates = []
+        params = []
+        if body.new_price is not None:
+            updates.append("price = %s")
+            params.append(round(float(body.new_price), 2))
+        if body.new_available_until:
+            updates.append("available_until = %s")
+            params.append(body.new_available_until[:10])
+            updates.append("status = 'Available'")
+        if body.notes is not None:
+            updates.append("notes = %s")
+            params.append(body.notes.strip() or None)
+        if body.action == "remove_listing":
+            updates.append("status = 'Removed'")
+
+        if not updates:
+            raise HTTPException(status_code=400, detail="No approved recovery change provided.")
+
+        params.extend([crop_id, current_user["user_id"]])
+        cur.execute(f"UPDATE crops SET {', '.join(updates)} WHERE crop_id = %s AND farmer_id = %s", tuple(params))
+        conn.commit()
+        return {"success": True, "message": "Crop listing updated with your approval."}
+    finally:
+        if cur: cur.close()
+        if conn and conn.is_connected(): conn.close()
+
+
 @app.get("/unsold-recovery")
 def get_unsold_recovery_options(crop: str = "tomato"):
-    """
-    Smart Recovery Solutions for Surplus or Near-Expiry crops in Tamil Nadu.
-    Provides verified nearby food processing centers, cold storages, and flash-sale networks.
-    """
-    return {
-        "success": True,
-        "crop": crop,
-        "recommendations": [
-            {
-                "channel": "Food Processing Units / கூழ் & சாஸ் ஆலைகள்",
-                "name": "Kaveri Fruit & Veg Processing Hub",
-                "location": "Ranipet / Vellore Industrial Estate",
-                "procurement_rate": "₹16 - ₹18 / kg (Bulk Cash)",
-                "distance": "18 km",
-                "best_for": "Blemish or semi-soft ripe tomatoes / mangoes / chillies for puree & drying"
-            },
-            {
-                "channel": "Cold Storage Warehouse / குளிர்பதன கிடங்கு",
-                "name": "Tamil Nadu State Agricultural Marketing Cold Storage",
-                "location": "Vellore Regulated Market",
-                "subsidy": "50% government rental rebate for small farmers",
-                "shelf_life_extension": "+21 days",
-                "best_for": "Preserving produce until festival price peak"
-            },
-            {
-                "channel": "Direct Wholesale Flash Sale / விரைவு தள்ளுபடி விற்பனை",
-                "name": "AgriAram Quick Clearance Pool",
-                "procurement_rate": "15% below market for same-day 100% pickup",
-                "buyer_network": "Hotel associations, mess caterers & canteen groups",
-                "best_for": "Zero wastage clearance within 24 hours"
-            }
-        ]
-    }
+    """Real buyer demand & price-forecast based guidance for an unsold crop."""
+    conn = None
+    cur = None
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            """
+            SELECT r.requirement_id, r.crop_name, r.quantity, r.expected_price,
+                   COALESCE(r.district, bp.district, 'Tamil Nadu') AS district,
+                   bp.business_name, u.full_name, bp.buyer_type
+            FROM requirements r
+            JOIN users u ON r.buyer_id = u.user_id
+            LEFT JOIN buyer_profiles bp ON u.user_id = bp.user_id
+            WHERE r.status = 'Active' AND LOWER(r.crop_name) LIKE %s
+            ORDER BY r.expected_price DESC
+            LIMIT 5
+            """,
+            (f"%{crop.lower().strip()}%",)
+        )
+        buyers = cur.fetchall()
+        forecast = get_crop_forecast(crop)
+        return {
+            "success": True,
+            "crop": crop,
+            "market_reference": forecast if forecast.get("available") else None,
+            "active_buyers": buyers,
+            "requires_farmer_approval": True
+        }
+    finally:
+        if cur: cur.close()
+        if conn and conn.is_connected(): conn.close()
 
 
 class GroupDealCreate(BaseModel):
@@ -2549,39 +3309,6 @@ def list_group_deals(deal_type: str = ""):
         query += " ORDER BY gd.group_id DESC"
         cur.execute(query, tuple(params))
         rows = cur.fetchall()
-
-        # Add sample fallback group pools if empty
-        if not rows:
-            return [
-                {
-                    "group_id": 1,
-                    "deal_type": "selling_pool",
-                    "title": "Vellore Tomato Farmer Bulk Selling Pool / தக்காளி விவசாயிகள் குழு விற்பனை",
-                    "crop_name": "Tomato",
-                    "target_quantity": 5000.0,
-                    "current_quantity": 3200.0,
-                    "target_price": 31.0,
-                    "district": "Vellore",
-                    "creatorName": "Ravi Farms (Leader)",
-                    "membersCount": 6,
-                    "status": "Open",
-                    "deadline": (datetime.now() + timedelta(days=5)).strftime("%Y-%m-%d")
-                },
-                {
-                    "group_id": 2,
-                    "deal_type": "buying_pool",
-                    "title": "Chennai Restaurant Onion Wholesale Group / வெங்காயம் மொத்த கொள்முதல் குழு",
-                    "crop_name": "Onion",
-                    "target_quantity": 10000.0,
-                    "current_quantity": 6500.0,
-                    "target_price": 27.0,
-                    "district": "Chennai",
-                    "creatorName": "Metro Caterers Alliance",
-                    "membersCount": 4,
-                    "status": "Open",
-                    "deadline": (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d")
-                }
-            ]
 
         return rows
     finally:

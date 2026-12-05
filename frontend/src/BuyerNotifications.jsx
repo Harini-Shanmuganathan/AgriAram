@@ -1,181 +1,122 @@
 import React, { useState, useEffect } from 'react'
-import './BuyerNotifications.css'
+import './Notifications.css'
 import { getNotifications, markNotificationRead } from './api'
+import { Bell, IndianRupee, Package, ClipboardList, AlertTriangle, AlertCircle, ArrowRight } from 'lucide-react'
 
-function BuyerNotifications({ language, onBack }) {
+function BuyerNotifications({ language, onNavigatePage, onNotificationsUpdated }) {
+  const isTamil = language === 'ta'
   const [notifications, setNotifications] = useState([])
-  const [loading, setLoading] = useState(false)
-
-  const content = {
-    en: {
-      title: 'Notifications',
-      subtitle: 'Stay updated about your purchases and market updates',
-      back: 'Back to Dashboard',
-      today: 'Today',
-      yesterday: 'Yesterday',
-      empty: 'You have no notifications right now',
-      loadingText: 'Loading notifications...'
-    },
-    ta: {
-      title: 'அறிவிப்புகள்',
-      subtitle: 'உங்கள் வாங்குதல்கள் மற்றும் புதிய விளைபொருட்கள் பற்றிய நேரலை தகவல்கள்',
-      back: 'முகப்புக்குச் செல்ல',
-      today: 'இன்று',
-      yesterday: 'நேற்று',
-      empty: 'அறிவிப்புகள் எதுவும் இல்லை',
-      loadingText: 'அறிவிப்புகள் ஏற்றப்படுகிறது...'
-    }
-  }
-
-  const t = content[language] || content.en
-
-  const defaultSampleNotifications = [
-    {
-      id: 1,
-      icon: '✅',
-      title: language === 'ta' ? 'ஆர்டர் ஏற்றுக்கொள்ளப்பட்டது' : 'Order Accepted',
-      message: language === 'ta'
-        ? 'உங்கள் தக்காளி ஆர்டரை விவசாயி ஏற்றுக்கொண்டார்.'
-        : 'The farmer has accepted your tomato order.',
-      time: t.today,
-      type: 'success',
-      isRead: false
-    },
-    {
-      id: 2,
-      icon: '🚚',
-      title: language === 'ta' ? 'ஆர்டர் செயல்பாட்டில் உள்ளது' : 'Order Processing',
-      message: language === 'ta'
-        ? 'உங்கள் வெங்காய ஆர்டர் தயாராகி வருகிறது.'
-        : 'Your onion order is being prepared.',
-      time: t.today,
-      type: 'info',
-      isRead: true
-    },
-    {
-      id: 3,
-      icon: '🌾',
-      title: language === 'ta' ? 'புதிய பயிர்கள் கிடைக்கின்றன' : 'New Crops Available',
-      message: language === 'ta'
-        ? 'உங்கள் பகுதியில் புதிய பயிர்கள் விற்பனைக்கு உள்ளன.'
-        : 'New crops are available for purchase in your area.',
-      time: t.yesterday,
-      type: 'crop',
-      isRead: true
-    },
-    {
-      id: 4,
-      icon: '⭐',
-      title: language === 'ta' ? 'ஆர்டர் வழங்கப்பட்டது' : 'Order Delivered',
-      message: language === 'ta'
-        ? 'உங்கள் உருளைக்கிழங்கு ஆர்டர் வழங்கப்பட்டது.'
-        : 'Your potato order has been delivered.',
-      time: t.yesterday,
-      type: 'success',
-      isRead: true
-    }
-  ]
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    const fetchNotifs = async () => {
+    const fetchNotifications = async () => {
       setLoading(true)
+      setError('')
       try {
         const data = await getNotifications()
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped = data.map(n => {
-            let icon = '🔔'
-            let type = 'info'
-            if (n.type === 'order') { icon = '✅'; type = 'success' }
-            else if (n.type === 'offer') { icon = '💰'; type = 'info' }
-            else if (n.type === 'crop') { icon = '🌾'; type = 'crop' }
-            else if (n.type === 'dispute') { icon = '⚠️'; type = 'error' }
-
-            let timeStr = n.createdAt ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : t.today
-            return {
-              id: n.id,
-              icon,
-              title: n.title,
-              message: n.message,
-              time: timeStr,
-              type,
-              isRead: n.isRead
-            }
-          })
+        if (Array.isArray(data)) {
+          const mapped = data.map((n) => ({
+            id: n.id,
+            title: n.title,
+            message: n.message,
+            time: n.createdAt ? new Date(n.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+            type: n.type || 'general',
+            isRead: Boolean(n.isRead)
+          }))
           setNotifications(mapped)
+          if (onNotificationsUpdated) {
+            onNotificationsUpdated(mapped.filter((x) => !x.isRead).length)
+          }
         } else {
-          setNotifications(defaultSampleNotifications)
+          setNotifications([])
         }
       } catch (err) {
-        console.warn('API error:', err)
-        setNotifications(defaultSampleNotifications)
+        setError(err.message || (isTamil ? 'அறிவிப்புகளைப் பெற முடியவில்லை.' : 'Failed to load notifications.'))
       } finally {
         setLoading(false)
       }
     }
-    fetchNotifs()
+    fetchNotifications()
   }, [])
 
-  const handleCardClick = async (notif) => {
+  const handleMarkRead = async (notif) => {
     if (!notif.isRead && notif.id) {
       try {
         await markNotificationRead(notif.id)
-      } catch {
-        // quiet
-      }
-      setNotifications(prev =>
-        prev.map(n => n.id === notif.id ? { ...n, isRead: true } : n)
-      )
+        const updated = notifications.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
+        setNotifications(updated)
+        if (onNotificationsUpdated) {
+          onNotificationsUpdated(updated.filter((x) => !x.isRead).length)
+        }
+      } catch {}
     }
   }
 
+  const resolveDestination = (type) => {
+    if (type === 'offer' || type === 'requirement') return { page: 'myBuyerOffers', label: isTamil ? 'சலுகைகள் பார்க்க' : 'View Offers' }
+    if (type === 'order' || type === 'dispute') return { page: 'buyerOrders', label: isTamil ? 'ஆர்டர்கள் பார்க்க' : 'Open Orders' }
+    return null
+  }
+
+  const renderIcon = (type) => {
+    if (type === 'offer') return <IndianRupee size={20} />
+    if (type === 'order') return <Package size={20} />
+    if (type === 'requirement') return <ClipboardList size={20} />
+    if (type === 'dispute') return <AlertTriangle size={20} />
+    return <Bell size={20} />
+  }
+
   return (
-    <div className="buyer-notifications-page">
-      <div className="buyer-notifications-header">
-        <div>
-          <h1>🔔 {t.title}</h1>
-          <p>{t.subtitle}</p>
+    <div>
+      {error && (
+        <div className="agri-alert agri-alert-error">
+          <AlertCircle size={18} /> <span>{error}</span>
         </div>
+      )}
 
-        <button
-          className="buyer-notifications-back"
-          onClick={onBack}
-        >
-          ← {t.back}
-        </button>
-      </div>
-
-      <div className="buyer-notifications-list">
-        {loading ? (
-          <div className="buyer-notifications-empty">{t.loadingText}</div>
-        ) : notifications.length === 0 ? (
-          <div className="buyer-notifications-empty">{t.empty}</div>
-        ) : (
-          notifications.map(notification => (
-            <div
-              className={`buyer-notification-card ${notification.type}`}
-              key={notification.id}
-              onClick={() => handleCardClick(notification)}
-              style={{ cursor: 'pointer' }}
-            >
-              <div className="buyer-notification-icon">
-                {notification.icon}
+      {loading ? (
+        <div className="agri-loading-state"><p>{isTamil ? 'அறிவிப்புகள் ஏற்றப்படுகின்றன...' : 'Loading notifications...'}</p></div>
+      ) : notifications.length === 0 ? (
+        <div className="agri-empty-state">
+          <Bell size={40} color="#668343" />
+          <h3>{isTamil ? 'புதிய அறிவிப்புகள் இல்லை' : 'No Notifications Yet'}</h3>
+          <p>{isTamil ? 'உங்கள் தேவைகள், சலுகைகள் மற்றும் ஆர்டர்கள் தொடர்பான அறிவிப்புகள் இங்கே தோன்றும்.' : 'Updates on your posted requirements, offers, and orders will appear here.'}</p>
+        </div>
+      ) : (
+        <div className="notif-list">
+          {notifications.map((item, idx) => {
+            const dest = resolveDestination(item.type)
+            return (
+              <div className={`notif-card ${item.isRead ? 'read' : ''}`} key={item.id || idx} onClick={() => handleMarkRead(item)}>
+                <div className={`notif-icon-wrap ${item.type}`}>{renderIcon(item.type)}</div>
+                <div className="notif-body">
+                  <h3>{item.title}</h3>
+                  <p>{item.message}</p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '6px', flexWrap: 'wrap' }}>
+                    {item.time && <span className="notif-time">{item.time}</span>}
+                    {dest && onNavigatePage && (
+                      <button
+                        type="button"
+                        className="agri-btn-secondary"
+                        style={{ padding: '4px 10px', fontSize: '12px' }}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleMarkRead(item)
+                          onNavigatePage(dest.page)
+                        }}
+                      >
+                        {dest.label} <ArrowRight size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {!item.isRead && <span className="notif-new-pill">{isTamil ? 'புதியது' : 'New'}</span>}
               </div>
-
-              <div className="buyer-notification-content">
-                <h3>{notification.title}</h3>
-                <p>{notification.message}</p>
-                <span>{notification.time}</span>
-              </div>
-
-              {!notification.isRead && (
-                <span style={{ background: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' }}>
-                  {language === 'ta' ? 'புதியது' : 'New'}
-                </span>
-              )}
-            </div>
-          ))
-        )}
-      </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

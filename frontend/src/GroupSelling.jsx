@@ -15,7 +15,7 @@ import {
   Info
 } from 'lucide-react'
 
-function GroupSelling({ language, onBack }) {
+function GroupSelling({ language, onBack, hideHeader = false }) {
   const isTamil = language === 'ta'
   const [pools, setPools] = useState([])
   const [loading, setLoading] = useState(false)
@@ -88,7 +88,7 @@ function GroupSelling({ language, onBack }) {
 
     setJoiningLoading(true)
     try {
-      await joinGroupDeal(joiningPool.deal_id, Number(joinQty))
+      await joinGroupDeal(joiningPool.group_id || joiningPool.deal_id, Number(joinQty))
       alert(isTamil ? 'குழுவில் வெற்றிகரமாக இணைந்தீர்கள்!' : 'Successfully pooled your crop with the group!')
       setJoiningPool(null)
       setJoinQty('')
@@ -130,29 +130,42 @@ function GroupSelling({ language, onBack }) {
   return (
     <div className="group-selling-container">
       {/* Header */}
-      <div className="group-selling-header">
-        <div>
-          <h1 className="group-selling-title">
-            <Users className="title-icon" size={28} />
-            {t.title}
-          </h1>
-          <p className="group-selling-subtitle">{t.subtitle}</p>
-        </div>
-        <div className="header-actions">
-          {onBack && (
-            <button className="btn-back" onClick={onBack}>
-              {t.back}
+      {!hideHeader ? (
+        <div className="group-selling-header">
+          <div>
+            <h1 className="group-selling-title">
+              <Users className="title-icon" size={28} />
+              {t.title}
+            </h1>
+            <p className="group-selling-subtitle">{t.subtitle}</p>
+          </div>
+          <div className="header-actions">
+            {onBack && (
+              <button className="btn-back" onClick={onBack}>
+                {t.back}
+              </button>
+            )}
+            <button
+              className="btn-create-pool"
+              onClick={() => setShowCreateModal(true)}
+            >
+              <PlusCircle size={18} />
+              {t.createBtn}
             </button>
-          )}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
           <button
-            className="btn-create-pool"
+            type="button"
+            className="agri-btn-primary"
             onClick={() => setShowCreateModal(true)}
           >
             <PlusCircle size={18} />
             {t.createBtn}
           </button>
         </div>
-      </div>
+      )}
 
       {/* Value Proposition Cards */}
       <div className="benefits-banner">
@@ -207,7 +220,7 @@ function GroupSelling({ language, onBack }) {
               const percent = Math.min(100, Math.round((pooled / target) * 100))
 
               return (
-                <div key={p.deal_id} className="pool-card">
+                <div key={p.group_id || p.deal_id} className="pool-card">
                   <div className="pool-card-header">
                     <div>
                       <span className="pool-crop-tag">{p.crop_name}</span>

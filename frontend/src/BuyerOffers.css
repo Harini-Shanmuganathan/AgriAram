@@ -1,169 +1,176 @@
+/* BuyerOffers.css - Standardised AgriAram Theme */
 
-.buyer-offers-page {
-  min-height: 100vh;
-  padding: 30px 20px;
-  background: #f1f8ed;
-  font-family: Arial, sans-serif;
-}
-
-.buyer-offers-container {
-  max-width: 1150px;
-  margin: auto;
-}
-
-.buyer-offers-container h1 {
-  text-align: center;
-  color: #245c32;
-  font-size: 32px;
-  margin: 25px 0;
-}
-
-.offers-back-button {
-  background: #245c32;
-  color: white;
-  border: none;
-  padding: 12px 20px;
-  border-radius: 8px;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.offers-back-button:hover {
-  background: #174523;
-}
-
-.offers-note {
-  background: #e0f2d8;
-  color: #285c32;
-  padding: 15px;
-  border-radius: 10px;
-  text-align: center;
-  margin-bottom: 25px;
-  line-height: 1.6;
-}
-
-.offers-grid {
+.bo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 18px;
 }
 
-.offer-card {
-  background: white;
-  padding: 22px;
-  border-radius: 15px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-  border: 1px solid #dcebd8;
+.bo-card {
+  background: var(--agri-white);
+  border: 1px solid var(--agri-border);
+  border-radius: var(--agri-radius-md);
+  padding: 20px;
+  box-shadow: var(--agri-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.offer-card-header {
+.bo-card-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  margin-bottom: 18px;
 }
 
-.offer-card-header h2 {
-  color: #245c32;
-  font-size: 20px;
+.bo-buyer-name {
   margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--agri-forest-deep);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.offer-status {
-  padding: 7px 10px;
-  border-radius: 20px;
+.bo-status {
+  padding: 5px 11px;
+  border-radius: 16px;
   font-size: 12px;
-  font-weight: bold;
+  font-weight: 700;
   white-space: nowrap;
 }
 
-.offer-status.pending {
-  background: #fff1c9;
-  color: #8a5b00;
+.bo-status.pending {
+  background: var(--agri-warn-bg);
+  color: var(--agri-warn);
+  border: 1px solid var(--agri-warn-border);
 }
 
-.offer-status.accepted {
-  background: #d9f5df;
-  color: #17632b;
+.bo-status.accepted {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #BBF7D0;
 }
 
-.offer-status.rejected {
-  background: #ffe0e0;
-  color: #a12626;
+.bo-status.rejected {
+  background: var(--agri-danger-bg);
+  color: var(--agri-danger);
+  border: 1px solid var(--agri-danger-border);
 }
 
-.offer-details {
-  color: #444;
-  line-height: 1.8;
-}
-
-.offer-details p {
-  margin: 8px 0;
-}
-
-.offer-calculation {
-  background: #f1f8ed;
-  padding: 14px;
-  border-radius: 10px;
-  margin-top: 18px;
-}
-
-.offer-calculation p {
-  color: #555;
-  margin: 0 0 10px;
-}
-
-.offer-calculation h3 {
-  color: #17632b;
-  margin: 0;
-  font-size: 19px;
-}
-
-.offer-actions {
+.bo-details-list {
   display: flex;
-  gap: 12px;
-  margin-top: 20px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--agri-cream);
+  border: 1px solid var(--agri-border);
+  border-radius: 10px;
+  font-size: 13.5px;
 }
 
-.offer-actions button {
+.bo-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.bo-detail-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--agri-text-muted);
+}
+
+.bo-detail-val {
+  font-weight: 700;
+  color: var(--agri-forest-deep);
+}
+
+.bo-calc-summary {
+  background: #FAFDF6;
+  border: 1px solid var(--agri-border);
+  border-radius: 10px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bo-calc-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13.5px;
+  color: var(--agri-text-muted);
+}
+
+.bo-calc-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--agri-border);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--agri-forest-deep);
+}
+
+.bo-calc-total strong {
+  font-size: 17px;
+  color: var(--agri-green);
+}
+
+.bo-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.bo-btn-accept {
   flex: 1;
-  padding: 12px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--agri-green);
+  color: var(--agri-white);
   border: none;
   border-radius: 8px;
   font-size: 14px;
-  font-weight: bold;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.accept-offer-button {
-  background: #26833c;
-  color: white;
+.bo-btn-accept:hover {
+  background: var(--agri-forest-deep);
 }
 
-.accept-offer-button:hover {
-  background: #17632b;
+.bo-btn-reject {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--agri-danger-bg);
+  color: var(--agri-danger);
+  border: 1px solid var(--agri-danger-border);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.reject-offer-button {
-  background: #ffe5e5;
-  color: #a12626;
-}
-
-.reject-offer-button:hover {
-  background: #ffd0d0;
+.bo-btn-reject:hover {
+  background: #FEE2E2;
 }
 
 @media (max-width: 600px) {
-  .buyer-offers-page {
-    padding: 20px 12px;
-  }
-
-  .buyer-offers-container h1 {
-    font-size: 25px;
-  }
-
-  .offer-card {
-    padding: 17px;
+  .bo-grid {
+    grid-template-columns: 1fr;
   }
 }

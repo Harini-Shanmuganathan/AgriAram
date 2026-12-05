@@ -1,216 +1,302 @@
+/* FarmerDashboard.css - Clean 6-Card Farmer Hub */
 
-.farmer-dashboard {
-  min-height: 100vh;
-  background: #f3f8ef;
-  font-family: Arial, sans-serif;
+.fd-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
 
-.farmer-header {
-  background: #245c35;
-  color: white;
-  padding: 18px 6%;
+.fd-welcome-card {
+  background: var(--agri-white);
+  border: 1px solid var(--agri-border);
+  border-left: 5px solid var(--agri-forest-deep);
+  border-radius: var(--agri-radius-md);
+  padding: 22px 26px;
+  box-shadow: var(--agri-shadow-sm);
+}
+
+.fd-welcome-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.farmer-header h2 {
+.fd-welcome-title {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--agri-forest-deep);
+}
+
+.fd-welcome-subtitle {
   margin: 0;
-  font-size: 25px;
-}
-
-.farmer-header button {
-  background: white;
-  color: #245c35;
-  border: none;
-  padding: 11px 22px;
-  border-radius: 8px;
   font-size: 15px;
-  font-weight: bold;
-  cursor: pointer;
+  color: var(--agri-text-muted);
 }
 
-.farmer-main {
-  max-width: 1200px;
-  margin: auto;
-  padding: 45px 25px;
-}
-
-.farmer-welcome {
-  background: white;
-  padding: 30px;
-  border-radius: 15px;
-  border-left: 6px solid #3b8b45;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
-  margin-bottom: 35px;
-}
-
-.farmer-welcome h1 {
-  color: #245c35;
-  font-size: 30px;
-  margin: 0 0 12px;
-}
-
-.farmer-welcome h3 {
-  color: #43834b;
-  margin: 0 0 12px;
-}
-
-.farmer-welcome p {
-  color: #555;
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-.farmer-section-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 22px;
-}
-
-.farmer-section-card {
-  background: white;
-  border: none;
-  border-radius: 15px;
-  min-height: 170px;
-  padding: 25px 15px;
-  cursor: pointer;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.07);
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.farmer-section-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-}
-
-.farmer-section-card span {
-  font-size: 38px;
-}
-
-.farmer-section-card h3 {
-  color: #245c35;
-  font-size: 18px;
-  margin-top: 15px;
-}
-
-@media (max-width: 768px) {
-  .farmer-main {
-    padding: 25px 15px;
-  }
-
-  .farmer-section-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-  }
-
-  .farmer-welcome h1 {
-    font-size: 23px;
-  }
-
-  .farmer-section-card {
-    min-height: 145px;
-  }
-}
-
-@media (max-width: 420px) {
-  .farmer-section-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.dashboard-metrics-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+.fd-highlights-row {
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--agri-border);
 }
 
-.dashboard-metric-item {
-  background: #f4fbf3;
-  border: 1px solid #cce8ce;
+.fd-highlight-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  background: var(--agri-cream-soft);
+  border: 1px solid var(--agri-border-strong);
   border-radius: 10px;
-  padding: 12px 14px;
-  text-align: center;
-}
-
-.dashboard-metric-item span {
-  display: block;
-  font-size: 13px;
-  color: #555;
-  margin-bottom: 4px;
-}
-
-.dashboard-metric-item strong {
-  display: block;
-  font-size: 20px;
-  color: #245c35;
-}
-
-.dashboard-quick-tools {
-  margin-top: 35px;
-  background: white;
-  padding: 24px;
-  border-radius: 15px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
-}
-
-.dashboard-quick-tools h3 {
-  color: #245c35;
-  margin-top: 0;
-  margin-bottom: 16px;
-  font-size: 19px;
-}
-
-.quick-tools-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-}
-
-.quick-tool-btn {
-  background: #f7fcf6;
-  border: 1px solid #d4ebd6;
-  border-radius: 10px;
-  padding: 14px;
   cursor: pointer;
-  text-align: left;
   transition: all 0.2s ease;
 }
 
-.quick-tool-btn:hover {
-  background: #eaf6e9;
-  border-color: #3b8b45;
-  transform: translateY(-2px);
+.fd-highlight-pill:hover {
+  background: var(--agri-leaf-light);
+  border-color: var(--agri-forest-deep);
 }
 
-.quick-tool-btn span {
-  font-size: 24px;
-  display: block;
-  margin-bottom: 6px;
+.fd-highlight-pill.urgent {
+  background: #FFF8EB;
+  border-color: var(--agri-brown);
 }
 
-.quick-tool-btn strong {
-  color: #245c35;
-  font-size: 14px;
-  display: block;
-  margin-bottom: 4px;
+.fd-highlight-label {
+  font-size: 13px;
+  color: var(--agri-text-muted);
+  font-weight: 600;
 }
 
-.quick-tool-btn p {
-  color: #666;
-  font-size: 12px;
-  margin: 0;
-  line-height: 1.4;
+.fd-highlight-value {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--agri-forest-deep);
 }
 
-.card-badge {
-  display: inline-block;
-  background: #e11d48;
-  color: white;
-  font-size: 11px;
-  padding: 2px 7px;
+/* Today's Market Update Strip */
+.fd-market-strip {
+  background: var(--agri-white);
+  border: 1px solid var(--agri-border);
+  border-radius: var(--agri-radius-md);
+  padding: 16px 20px;
+  box-shadow: var(--agri-shadow-sm);
+}
+
+.fd-market-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.fd-market-strip-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--agri-forest-deep);
+}
+
+.fd-market-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  color: var(--agri-olive);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.fd-market-more-btn:hover {
+  color: var(--agri-forest-deep);
+  text-decoration: underline;
+}
+
+.fd-market-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fd-market-chip {
+  background: var(--agri-cream-soft);
+  border: 1px solid var(--agri-border);
   border-radius: 10px;
-  margin-left: 6px;
-  vertical-align: middle;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.fd-market-chip:hover {
+  background: var(--agri-leaf-light);
+  border-color: var(--agri-olive);
+}
+
+.fd-market-crop {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--agri-forest-deep);
+}
+
+.fd-market-price {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--agri-olive);
+}
+
+.fd-market-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--agri-text-muted);
+}
+
+/* Section Heading */
+.fd-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 4px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fd-section-header h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--agri-forest-deep);
+}
+
+.fd-section-header span {
+  font-size: 13px;
+  color: var(--agri-text-muted);
+}
+
+/* Strictly 6 Primary Activity Cards */
+.fd-primary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.fd-action-card {
+  background: var(--agri-white);
+  border: 1px solid var(--agri-border);
+  border-radius: var(--agri-radius-md);
+  padding: 22px 20px;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--agri-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.fd-action-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--agri-shadow-md);
+  border-color: var(--agri-olive);
+}
+
+.fd-action-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.fd-action-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: var(--agri-leaf-light);
+  color: var(--agri-forest-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.fd-action-card:hover .fd-action-icon {
+  background: var(--agri-forest-deep);
+  color: var(--agri-white);
+}
+
+.fd-count-badge {
+  background: var(--agri-olive);
+  color: var(--agri-white);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+.fd-count-badge.alert {
+  background: var(--agri-brown);
+}
+
+.fd-action-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--agri-forest-deep);
+}
+
+.fd-action-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--agri-text-muted);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.fd-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--agri-olive);
+}
+
+@media (max-width: 900px) {
+  .fd-market-chips,
+  .fd-primary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .fd-welcome-card {
+    padding: 18px 16px;
+  }
+
+  .fd-welcome-title {
+    font-size: 21px;
+  }
+
+  .fd-market-chips,
+  .fd-primary-grid {
+    grid-template-columns: 1fr;
+  }
 }
